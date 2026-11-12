@@ -1,0 +1,19 @@
+{
+  "name": "Telegram 每日签到",
+  "code": "telegram_checkin",
+  "version": "1.0.1",
+  "type": "feature",
+  "description": "扩展 Xboard 官方 Telegram Bot：查询账户和每日签到领取流量。",
+  "author": "Xboard Plugin",
+  "require": {
+    "xboard": ">=1.0.0"
+  },
+  "config": {
+    "reward_mb": {
+      "type": "number",
+      "default": 100,
+      "label": "每日签到奖励（MiB）",
+      "description": "每人每天一次，整数 1–10240；1 GiB = 1024 MiB。奖励计入账户总流量。"
+    }
+  }
+}

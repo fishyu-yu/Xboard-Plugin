@@ -1,0 +1,12 @@
+/* Loaded before theme scripts. Only the guidance bridge adds this class. */
+html.realname-checking body > *:not(script):not(style):not(link):not(.realname-guard-message) { visibility: hidden !important; }
+.realname-guard-message { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: #faf9f5; color: #2d2a26; font: 14px/1.7 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif; text-align: center; }
+.realname-guard-message h1 { margin: 0; font-size: 18px; font-weight: 600; }
+.realname-guard-message p { max-width: 400px; margin: 0 0 8px; color: #6d6760; }
+.realname-guard-message a { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; width: min(100%, 320px); padding: 8px 14px; border: 1px solid #cecac4; border-radius: 6px; color: inherit; background: #fffdf9; text-decoration: none; }
+.realname-guard-message a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (prefers-color-scheme: dark) {
+    .realname-guard-message { background: #151412; color: #f6f4f1; }
+    .realname-guard-message p { color: #b0aaa1; }
+    .realname-guard-message a { border-color: #46423d; background: #24211e; }
+}

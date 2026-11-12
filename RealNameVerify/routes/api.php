@@ -1,0 +1,19 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Plugin\RealNameVerify\Controllers\VerificationController;
+use Plugin\RealNameVerify\Middleware\VerificationAuth;
+
+// Xboard supplies only `api`; neither a URL prefix nor user authentication is implicit.
+Route::prefix('api/v1/real-name-verify')->group(function (): void {
+    Route::post('/webhook', [VerificationController::class, 'webhook'])
+        ->name('real_name_verify.webhook');
+    Route::middleware([VerificationAuth::class, 'user'])->group(function (): void {
+        Route::get('/status', [VerificationController::class, 'status'])
+            ->middleware('throttle:60,1,realname_status:')->name('real_name_verify.status');
+        Route::post('/session', [VerificationController::class, 'session'])
+            ->middleware('throttle:6,1,realname_session:')->name('real_name_verify.session');
+        Route::post('/refresh', [VerificationController::class, 'refresh'])
+            ->middleware('throttle:6,1,realname_refresh:')->name('real_name_verify.refresh');
+    });
+});

@@ -1,0 +1,34 @@
+{
+  "name": "订阅展示页",
+  "code": "subscription_page",
+  "version": "1.0.14",
+  "type": "feature",
+  "description": "浏览器访问订阅链接时显示套餐、流量、到期时间、复制链接及本地二维码，客户端保持原订阅响应。",
+  "author": "Xboard Plugin",
+  "config": {
+    "brand_name": {
+      "type": "string",
+      "default": "",
+      "label": "站点名称",
+      "description": "留空时使用 Xboard 站点名称"
+    },
+    "logo_url": {
+      "type": "string",
+      "default": "",
+      "label": "品牌 Logo",
+      "description": "留空时自动读取 Xboard 后台的 Logo；可填写图片地址或面板内图片路径"
+    },
+    "panel_url": {
+      "type": "string",
+      "default": "",
+      "label": "用户中心地址",
+      "description": "留空时使用 Xboard 的 app_url；仅支持 http / https"
+    },
+    "notice": {
+      "type": "string",
+      "default": "订阅链接仅供本人使用，请勿分享。",
+      "label": "页面提示",
+      "description": "纯文本提示，留空则隐藏"
+    }
+  }
+}

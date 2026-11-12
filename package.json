@@ -1,0 +1,17 @@
+{
+  "name": "xboard-subscription-page-tests",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20.9.0" },
+  "scripts": {
+    "test": "node --test tests/realname/auth.test.cjs",
+    "test:browser": "node tests/browser.cjs",
+    "test:realname:js": "node --test tests/realname/auth.test.cjs",
+    "test:realname:browser": "node tests/realname/browser.cjs"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "playwright": "1.62.1",
+    "sharp": "0.35.5"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "Didit 实名认证",
+  "code": "real_name_verify",
+  "version": "1.0.1",
+  "type": "feature",
+  "description": "Didit 实名认证；未认证不能购买或使用其他用户功能。v1 仅支持 HTTP 节点同步，启用前必须停用 ws-server；请先阅读安装说明。",
+  "author": "Xboard Plugin",
+  "require": { "xboard": ">=1.0.0" },
+  "config": {
+    "api_key": {
+      "type": "string", "default": "", "label": "Didit API Key",
+      "description": "在 Didit Business Console 创建。仅保存在服务端，勿填入主题或公开脚本。"
+    },
+    "workflow_id": {
+      "type": "string", "default": "", "label": "Didit Workflow ID",
+      "description": "使用包含证件核验、人脸活体和人证比对的身份认证工作流，不要使用仅邮箱/电话验证的工作流。"
+    },
+    "webhook_secret": {
+      "type": "string", "default": "", "label": "Didit Webhook Secret",
+      "description": "Didit 控制台的 Webhook 签名密钥。不是 API Key。配置方式与完整回调地址见插件 README。"
+    },
+    "panel_url": {
+      "type": "string", "default": "", "label": "用户中心 HTTPS 地址",
+      "description": "留空继承 Xboard 的 app_url。必须是根域名形式的 HTTPS 地址，例如 https://panel.example.com；不要带路径、查询参数或片段。"
+    },
+    "max_attempts_per_day": {
+      "type": "number", "default": 3, "label": "每账户每天最多创建认证会话",
+      "description": "1–10 次，按 UTC 日历日计数。继续已有会话和刷新结果不占用新建次数。"
+    },
+    "privacy_policy_url": {
+      "type": "string", "default": "", "label": "站点隐私政策地址",
+      "description": "可选 HTTPS 链接。认证页面会在用户同意并跳转 Didit 前展示。请说明第三方处理与数据保留政策。"
+    },
+    "theme_guard_enabled": {
+      "type": "boolean", "default": true, "label": "自动引导用户进入认证页",
+      "description": "在用户中心 HTML 中注入同源引导脚本。关闭只影响页面引导，不会关闭服务端认证拦截。"
+    }
+  }
+}

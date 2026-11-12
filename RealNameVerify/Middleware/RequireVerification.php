@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Plugin\RealNameVerify\Middleware;
+
+use App\Models\User;
+use Closure;
+use Illuminate\Http\Request;
+use Plugin\RealNameVerify\Support\Responses;
+use Plugin\RealNameVerify\Support\Runtime;
+use Plugin\RealNameVerify\Support\VerificationException;
+use Symfony\Component\HttpFoundation\Response;
+
+final class RequireVerification
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        if (!$this->isUserRoute($request) || in_array($request->route()?->getName(), [
+            'real_name_verify.status', 'real_name_verify.session', 'real_name_verify.refresh',
+        ], true)) return $next($request);
+
+        $user = null;
+        try {
+            // Resolve identity before reading plugin state, so a configuration-store failure does
+            // not make supported themes mistake the minimal info bootstrap for an expired login.
+            $user = $request->user();
+            $verification = Runtime::verification();
+            if ($verification !== null) {
+                // Xboard's default api guard is Sanctum, including token expiry checks.
+                if (!$user instanceof User) {
+                    return Responses::error(new VerificationException('请先登录后再完成实名认证。', 401, 'AUTH_REQUIRED'));
+                }
+                if ($user->banned) {
+                    return Responses::error(new VerificationException('此账户暂时不可用，请联系站点管理员。', 403, 'AUTH_ACCOUNT_UNAVAILABLE'));
+                }
+                $verification->assertVerified($user);
+            }
+        } catch (VerificationException $error) {
+            if ($user instanceof User && $this->isIdentityBootstrap($request)) return $this->minimalIdentity($user);
+            return Responses::error($error);
+        } catch (\Throwable $error) {
+            if ($user instanceof User && $this->isIdentityBootstrap($request)) return $this->minimalIdentity($user);
+            return Responses::unavailable($error);
+        }
+        // Do not convert exceptions from the core controller into KYC/service failures.
+        return $next($request);
+    }
+
+    private function isIdentityBootstrap(Request $request): bool
+    {
+        return in_array($request->route()?->uri(), ['api/v1/user/info', 'api/v2/user/info'], true)
+            && in_array($request->method(), ['GET', 'HEAD'], true);
+    }
+
+    private function minimalIdentity(User $user): Response
+    {
+        // Keep theme login checks working, without exposing UUID, balance, plan or subscription.
+        return Responses::data([
+            'id' => (int) $user->id, 'email' => (string) $user->email,
+            'banned' => (bool) $user->banned, 'real_name_required' => true,
+        ]);
+    }
+
+    private function isUserRoute(Request $request): bool
+    {
+        $route = $request->route();
+        if ($route === null) return false;
+        if (preg_match('~^api/v[0-9]+/user(?:/|$)~', $route->uri())) return true;
+        foreach ($route->gatherMiddleware() as $middleware) {
+            if (in_array(explode(':', (string) $middleware, 2)[0], ['user', 'App\\Http\\Middleware\\User'], true)) return true;
+        }
+        return false;
+    }
+}

@@ -1,0 +1,26 @@
+# 文本统一 LF；UTF-8 由 .editorconfig 约定，不转换二进制资源
+* text=auto eol=lf
+*.svg text eol=lf
+*.md whitespace=-blank-at-eol
+
+# 保留第三方许可原文的字节与原始排版，不做换行或空白清理
+SubscriptionPage/third-party-licenses/*.txt -text whitespace=-blank-at-eol,-blank-at-eof
+SubscriptionPage/third-party-licenses/Hiddify-LICENSE.md -text whitespace=-blank-at-eol,-blank-at-eof
+SubscriptionPage/resources/assets/clients/*.svg whitespace=-blank-at-eof
+tests/fixtures/xboard/*.php whitespace=-blank-at-eol
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.bmp binary
+*.tif binary
+*.tiff binary
+*.zip binary
+*.gz binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
