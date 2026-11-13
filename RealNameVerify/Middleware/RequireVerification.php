@@ -16,9 +16,15 @@ final class RequireVerification
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$this->isUserRoute($request) || in_array($request->route()?->getName(), [
+        $routeName = $request->route()?->getName();
+        // Plugin administration runs through the core admin route prefix, not a user route.
+        // Skip it even when a site's secure_path happens to start with `user`.
+        if (in_array($routeName, [
             'real_name_verify.status', 'real_name_verify.session', 'real_name_verify.refresh',
-        ], true)) return $next($request);
+        ], true) || (is_string($routeName) && str_starts_with($routeName, 'real_name_verify.admin.'))) {
+            return $next($request);
+        }
+        if (!$this->isUserRoute($request)) return $next($request);
 
         $user = null;
         try {

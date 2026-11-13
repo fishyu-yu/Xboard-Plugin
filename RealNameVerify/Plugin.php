@@ -10,10 +10,13 @@ use App\Services\Plugin\AbstractPlugin;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
+use Plugin\RealNameVerify\Middleware\AdminAuth;
 use Plugin\RealNameVerify\Middleware\BillingVerification;
 use Plugin\RealNameVerify\Middleware\InjectThemeGuard;
 use Plugin\RealNameVerify\Middleware\TelegramJoinGate;
 use Plugin\RealNameVerify\Middleware\RequireVerification;
+use Plugin\RealNameVerify\Support\AdminRoute;
 use Plugin\RealNameVerify\Support\AttachClientGate;
 use Plugin\RealNameVerify\Support\Responses;
 use Plugin\RealNameVerify\Support\Runtime;
@@ -32,6 +35,7 @@ final class Plugin extends AbstractPlugin
         $router->pushMiddlewareToGroup('web', RequireVerification::class);
         $router->pushMiddlewareToGroup('web', BillingVerification::class);
         $router->pushMiddlewareToGroup('web', InjectThemeGuard::class);
+        $this->registerAdminRoutes();
         $events = app('events');
         if (!in_array(AttachClientGate::class, $events->getRawListeners()[RouteMatched::class] ?? [], true)) {
             $events->listen(RouteMatched::class, AttachClientGate::class);
@@ -86,6 +90,34 @@ final class Plugin extends AbstractPlugin
     {
         $schedule->command('realname:sync', ['--limit' => 25])->everyMinute()
             ->name('real_name_verify:sync')->withoutOverlapping(10)->runInBackground();
+    }
+
+    /**
+     * Xboard renders plugin admin pages only through its built-in `admin_menus`/`admin_crud`
+     * declarations; those fetch endpoints live under the core admin prefix, which plugin route
+     * files do not receive. Registering here keeps the same URL contract without core patches.
+     */
+    private function registerAdminRoutes(): void
+    {
+        try {
+            $router = app('router');
+            foreach ($router->getRoutes() as $route) {
+                if ($route->getName() === 'real_name_verify.admin.users') {
+                    return; // Repeated boot on the same router (tests/Octane) must not duplicate routes.
+                }
+            }
+            $router->middleware(['api', AdminAuth::class])
+                ->prefix(AdminRoute::prefix())
+                ->group(__DIR__ . '/routes/admin.php');
+            $router->getRoutes()->refreshNameLookups();
+        } catch (\Throwable $error) {
+            // Never take the whole site down because the admin panel could not be mounted.
+            try {
+                Log::error('RealNameVerify admin routes could not be registered', ['exception_type' => get_class($error)]);
+            } catch (\Throwable) {
+                // Logging is unavailable in minimal CLI/test containers.
+            }
+        }
     }
 
     // No cleanup() deletion: Xboard also calls cleanup on disable and during upgrades.

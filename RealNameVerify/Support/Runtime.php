@@ -12,7 +12,7 @@ final class Runtime
     public const CODE = 'real_name_verify';
     public const PAGE = '/real-name-verify';
     public const API = '/api/v1/real-name-verify';
-    public const VERSION = '1.0.1';
+    public const VERSION = '1.0.4';
 
     public static function settings(): ?Settings
     {

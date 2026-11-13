@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Plugin\RealNameVerify\Support\Responses;
 use Plugin\RealNameVerify\Support\Runtime;
+use Plugin\RealNameVerify\Support\ThemePage;
 use Plugin\RealNameVerify\Support\Verification;
 use Plugin\RealNameVerify\Support\VerificationException;
 
@@ -18,7 +19,8 @@ final class VerificationController extends Controller
         $settings = Runtime::settings();
         abort_unless($settings !== null, 404);
         $nonce = base64_encode(random_bytes(18));
-        $brand = (string) admin_setting('app_name', 'Xboard');
+        $appearance = ThemePage::make();
+        $brand = $appearance['brand'];
         $boot = [
             'apiBase' => Runtime::API,
             'panelUrl' => '/#/dashboard', 'loginUrl' => '/#/login', 'logoutUrl' => '',
@@ -28,6 +30,9 @@ final class VerificationController extends Controller
         // Nothing about the user, API key, webhook secret, or session URL is rendered in this shell.
         return response()->view('RealNameVerify::verify', [
             'brand' => $brand, 'nonce' => $nonce,
+            'logo' => $appearance['logo'], 'defaultAppearance' => $appearance['appearance'],
+            'brandSvg' => $this->asset('whale-logo.svg'),
+            'appearanceScript' => $this->asset('appearance.js'),
             'bootJson' => json_encode($boot, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             'styles' => $this->asset('verify.css'),
             'script' => $this->asset('auth.js') . "\n" . $this->asset('verify.js'),
@@ -36,7 +41,7 @@ final class VerificationController extends Controller
             'Pragma' => 'no-cache', 'Referrer-Policy' => 'no-referrer',
             'X-Robots-Tag' => 'noindex, nofollow, noarchive', 'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'DENY',
-            'Content-Security-Policy' => "default-src 'none'; script-src 'nonce-{$nonce}'; style-src 'nonce-{$nonce}'; connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+            'Content-Security-Policy' => "default-src 'none'; script-src 'nonce-{$nonce}'; style-src 'nonce-{$nonce}'; connect-src 'self'; img-src {$appearance['imageSources']}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         ]);
     }
 

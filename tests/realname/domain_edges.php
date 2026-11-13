@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Plugin\RealNameVerify\Support\{Settings,Verification,VerificationException};
-(require dirname(__DIR__, 2) . '/RealNameVerify/database/migrations/2026_11_13_000001_create_real_name_verifications.php')->up();
+realnameMigrate();
 $n=0;function check($a,$m){global $n; ++$n;if(!$a)throw new RuntimeException($m);}
 $workflow='c1111111-1111-4111-8111-111111111111';$secret='fictional-secret';
 $settings=new Settings(['api_key'=>'fictional','workflow_id'=>$workflow,'webhook_secret'=>$secret,'panel_url'=>'https://panel.example.test']);$v=new Verification($settings);

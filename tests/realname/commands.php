@@ -30,7 +30,7 @@ use Plugin\RealNameVerify\Support\Verification;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
-(require dirname(__DIR__, 2) . '/RealNameVerify/database/migrations/2026_11_13_000001_create_real_name_verifications.php')->up();
+realnameMigrate();
 $checks = 0;
 function commandCheck(bool $condition, string $message): void
 {

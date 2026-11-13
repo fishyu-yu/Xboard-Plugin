@@ -3,6 +3,14 @@
 版本以每个插件的 `config.json` 为准，分别采用 SemVer 和 `<插件目录>/v<版本>` 标签。
 本记录不把本地模拟测试等同于生产验收，也不追溯撤销旧版本已合法授予的许可。
 
+## 2026-11-14 — RealNameVerify 1.0.4
+
+- 未实名用户默认可进入仪表盘查看实名提示并退出登录；其他用户页面仍跳转认证页，真实数据继续由服务端 `REALNAME_REQUIRED` 门禁拦截；可在插件配置关闭软引导。
+- 在 Xboard 原插件后台新增「认证用户」「运行状态」两个页面（`admin_menus` / `admin_crud`，不新开后台）：查看 Didit 加密身份快照（姓名、身份编码、证件类型/国家、出生日期），执行人工通过、撤销认证、恢复自动判定、重置会话；查看 API/Workflow/Webhook/站点地址状态、同步队列，并调整页面引导、仪表盘放行、每日次数与 Sandbox 放行。
+- 新增只加列迁移 `2026_11_14_000001_add_admin_fields_to_real_name_verifications.php`：`environment`、`identity_ciphertext`、`identity_synced_at`、`manual_*`、`last_admin_*`。身份快照使用 `APP_KEY` 加密；人工状态不改写 Didit 原始 `status` / `verified_at`，重置会删除身份快照。
+- 管理接口使用核心 Sanctum + `is_admin` 校验，响应 `no-store`，不返回密钥、会话 URL 或 `vendor_data`；Sandbox 通过默认拒绝，仅测试站可显式开启。
+- 详情、限制与升级说明见 [RealNameVerify/README.md](RealNameVerify/README.md)；本次未做真实 Xboard 管理员 SPA / 生产数据库 / 真实 Didit 联调。
+
 ## 2026-11-13 — 首次私有仓库发布与专有许可版本
 
 | 插件 | 本次版本 | 前一本地安装包版本 | 版本标签 |

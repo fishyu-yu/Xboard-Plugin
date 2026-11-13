@@ -34,7 +34,7 @@ namespace {
     use Plugin\RealNameVerify\Support\TelegramGate;
     use Plugin\RealNameVerify\Support\Verification;
 
-    (require dirname(__DIR__, 2) . '/RealNameVerify/database/migrations/2026_11_13_000001_create_real_name_verifications.php')->up();
+    realnameMigrate();
     $settings = ['api_key' => 'fictional', 'webhook_secret' => 'fictional', 'workflow_id' => '11111111-2222-3333-4444-555555555555', 'panel_url' => 'https://panel.example.test'];
     $plugin = new Plugin(Runtime::CODE); $plugin->setConfig($settings);
     fixtureEnableRealname($plugin);

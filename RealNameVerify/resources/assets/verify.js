@@ -18,6 +18,7 @@
         serviceMessage: byId('service-message'),
         notice: byId('notice'),
         noticeMessage: byId('notice-message'),
+        diagnostic: byId('diagnostic-info'),
         preparation: byId('preparation'),
         attempts: byId('attempt-details'),
         attemptsRemaining: byId('attempts-remaining'),
@@ -31,13 +32,16 @@
         refresh: byId('refresh-action'),
         login: byId('login-action'),
         switchAccount: byId('switch-account'),
+        switchAccountLabel: byId('switch-account-label'),
+        footerLogout: byId('footer-logout'),
         privacy: byId('privacy-link'),
         live: byId('live-status')
     };
     const states = new Set(['unverified', 'pending', 'review', 'approved', 'declined', 'abandoned', 'expired', 'error']);
     const newSessionStates = new Set(['unverified', 'declined', 'abandoned', 'expired', 'error']);
     const pollInterval = 10000;
-    const requestTimeout = 15000;
+    // Leave time for the server's bounded 15-second provider call to return its diagnosis.
+    const requestTimeout = 25000;
     let config = null;
     let authToken = '';
     let current = null;
@@ -47,6 +51,8 @@
     let busy = '';
     let primaryAction = '';
     let noticeMessage = '';
+    let diagnosticMessage = '';
+    let failedAction = '';
     let pollTimer = null;
     let activeController = null;
     let requestSequence = 0;
@@ -54,10 +60,11 @@
     let disposed = false;
 
     class RequestError extends Error {
-        constructor(kind, message) {
+        constructor(kind, message, diagnostic = '') {
             super(message);
             this.name = 'RequestError';
             this.kind = kind;
+            this.diagnostic = diagnostic;
         }
     }
 
@@ -124,11 +131,53 @@
         }) || '';
     }
 
+    // The theme clears all of its own keys when this query reaches the login route.
+    function logoutTarget() {
+        const target = new URL(config.loginUrl);
+        target.searchParams.set('logout', 'true');
+        return target.href;
+    }
+
+    function exitToLogin() {
+        if (disposed || leaving || busy || !config) return;
+        stopPolling();
+        requestSequence += 1;
+        busy = 'logout';
+        render();
+        try { auth.clear(config.clearKeys); } catch (_) { /* The theme logout query remains the fallback. */ }
+        authToken = '';
+        current = null;
+        retryAt = null;
+        screen = 'login';
+        authExpired = false;
+        noticeMessage = '';
+        diagnosticMessage = '';
+        failedAction = '';
+        ui.consent.checked = false;
+        busy = '';
+        leaveFor(logoutTarget(), false);
+    }
+
     function safeMessage(value, fallback) {
         if (typeof value !== 'string') return fallback;
         const message = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
         if (!message || message.length > 300 || (authToken && message.includes(authToken))) return fallback;
         return message;
+    }
+
+    function diagnosticText(payload) {
+        if (!payload || typeof payload.code !== 'string' || !/^REALNAME_[A-Z0-9_]{1,72}$/.test(payload.code)) return '';
+        const detail = payload.diagnostics;
+        if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return payload.code;
+        const operations = { create_session: '新建认证会话', retrieve_decision: '刷新认证结果', encrypt_session: '本地加密保存' };
+        const parts = [];
+        if (typeof payload.plugin_version === 'string' && /^\d+\.\d+\.\d+$/.test(payload.plugin_version)) parts.push('插件 v' + payload.plugin_version);
+        if (typeof detail.operation === 'string' && Object.prototype.hasOwnProperty.call(operations, detail.operation)) parts.push(operations[detail.operation]);
+        parts.push(payload.code);
+        if (Number.isInteger(detail.provider_http_status) && detail.provider_http_status >= 100 && detail.provider_http_status <= 599) parts.push('Didit HTTP ' + detail.provider_http_status);
+        if (Number.isInteger(detail.curl_errno) && [5, 6, 7, 28, 35, 51, 52, 55, 56, 58, 59, 60, 64, 66, 77, 80, 82, 83, 90, 91].includes(detail.curl_errno)) parts.push('cURL ' + detail.curl_errno);
+        if (detail.api_version === 'v3') parts.push('API v3');
+        return parts.join('；');
     }
 
     function normalizeData(data) {
@@ -193,7 +242,7 @@
                 }
                 const needsLogin = response.status === 401 || (response.status === 403 && code !== 'REALNAME_REQUIRED') || code === 'AUTH_REQUIRED';
                 const fallback = needsLogin ? '登录状态已失效，请重新登录后继续。' : '暂时无法完成请求，请稍后重试。';
-                throw new RequestError(needsLogin ? 'auth' : 'http', safeMessage(payload && payload.message, fallback));
+                throw new RequestError(needsLogin ? 'auth' : 'http', safeMessage(payload && payload.message, fallback), diagnosticText(payload));
             }
             return normalizeData(payload && payload.data);
         } catch (error) {
@@ -230,7 +279,11 @@
             title: authExpired ? '请重新登录' : '登录后查看认证状态',
             description: authExpired ? '当前登录状态已失效。重新登录后，再回来继续实名认证。' : '本站需要确认你的账户，才能读取认证要求或创建认证会话。'
         };
-        if (screen === 'error') return { badge: '暂不可用', title: '暂时无法读取认证状态', description: '请重试读取状态，或返回登录检查当前账户。' };
+        if (screen === 'error') {
+            if (failedAction === 'session') return { badge: '暂不可用', title: '暂时无法新建认证会话', description: '本次创建流程未完成，请根据下方原因排查。重试读取状态不会再次创建会话。' };
+            if (failedAction === 'refresh') return { badge: '暂不可用', title: '暂时无法刷新认证结果', description: '未能确认最新认证结果。可以先重试读取本站状态，再根据下方原因处理。' };
+            return { badge: '暂不可用', title: '暂时无法读取认证状态', description: '请重试读取状态，或返回登录检查当前账户。' };
+        }
         if (screen === 'disabled') return { badge: '未启用', title: '当前无需进行实名认证', description: '实名认证功能当前未启用，请返回用户中心继续使用。' };
         return statusView();
     }
@@ -297,12 +350,12 @@
 
         setText(ui.badge, model.badge);
         ui.badge.classList.toggle('is-success', Boolean(model.success));
-        ui.successIcon.hidden = !model.success;
+        ui.successIcon.toggleAttribute('hidden', !model.success);
         setText(ui.heading, model.title);
         setText(ui.description, model.description);
         const message = hasStatus ? current.message : '';
         setText(ui.serviceMessage, message);
-        ui.serviceMessage.hidden = !message || message === model.description;
+        ui.serviceMessage.hidden = !message || message === model.description || (hasStatus && current.state === 'unverified');
 
         let notice = noticeMessage;
         if (hasStatus && current.verification_url !== null && !diditUrl(current.verification_url)) {
@@ -311,7 +364,9 @@
             notice = '暂时没有可用的认证链接，请刷新认证状态后重试。';
         }
         setText(ui.noticeMessage, notice);
-        ui.notice.hidden = !notice;
+        setText(ui.diagnostic, diagnosticMessage);
+        ui.diagnostic.hidden = !diagnosticMessage;
+        ui.notice.hidden = !notice && !diagnosticMessage;
         ui.preparation.hidden = !offerNew;
         ui.attempts.hidden = !restricted;
         if (restricted) {
@@ -344,9 +399,14 @@
         setText(ui.refresh, busy === 'refresh' ? '正在刷新状态…' : '刷新认证状态');
         ui.login.hidden = screen !== 'error' || !config;
         ui.login.disabled = Boolean(busy);
-        ui.switchAccount.hidden = !config || !authToken;
+        ui.switchAccount.hidden = !config;
         ui.switchAccount.disabled = Boolean(busy);
-        setText(ui.switchAccount, busy === 'logout' ? '正在切换账户…' : '切换账户');
+        setText(ui.switchAccountLabel, busy === 'logout' ? '正在退出…' : '退出登录');
+        ui.footerLogout.hidden = !config;
+        ui.footerLogout.disabled = Boolean(busy);
+        setText(ui.footerLogout, busy === 'logout' ? '正在退出…' : '退出登录');
+        ui.card.dataset.state = hasStatus ? (current.verified ? 'approved' : current.required ? current.state : 'exempt') : screen;
+        ui.card.classList.toggle('is-working', Boolean(busy));
         ui.card.setAttribute('aria-busy', String(Boolean(busy) || screen === 'loading'));
     }
 
@@ -375,6 +435,8 @@
         screen = 'status';
         authExpired = false;
         noticeMessage = '';
+        diagnosticMessage = '';
+        failedAction = '';
     }
 
     function leaveFor(address, provider) {
@@ -411,6 +473,8 @@
         retryAt = null;
         authExpired = false;
         noticeMessage = '';
+        diagnosticMessage = '';
+        failedAction = '';
         ui.consent.checked = false;
         screen = token ? 'loading' : 'login';
         render();
@@ -458,6 +522,8 @@
         const previousState = current ? [current.required, current.verified, current.state].join(':') : '';
         busy = kind;
         noticeMessage = '';
+        diagnosticMessage = '';
+        failedAction = '';
         render();
         try {
             const path = kind === 'session' ? '/session' : kind === 'refresh' ? '/refresh' : '/status';
@@ -475,6 +541,7 @@
                 } else {
                     // Do not offer another creation before a fresh local read confirms the session.
                     screen = 'error';
+                    failedAction = 'session';
                     noticeMessage = data.verification_url ? '认证链接未通过安全检查，已阻止跳转。请重新读取认证状态后重试。' : '认证会话已创建，但暂时没有可用链接。请重新读取认证状态后继续，不要重复创建。';
                 }
             }
@@ -485,7 +552,9 @@
             screen = disabled ? 'disabled' : authExpired ? 'login' : 'error';
             current = null;
             retryAt = null;
-            noticeMessage = error instanceof RequestError ? error.message : '暂时无法读取认证状态，请重试。';
+            noticeMessage = error instanceof RequestError ? error.message : '暂时无法完成请求，请重试读取状态。';
+            diagnosticMessage = error instanceof RequestError ? error.diagnostic : '';
+            failedAction = kind === 'session' || kind === 'refresh' ? kind : 'load';
             ui.consent.checked = false;
             // After any creation failure, the error screen retries GET, never another POST.
             announce(view().title);
@@ -499,35 +568,13 @@
     }
 
     function switchAccount() {
-        if (busy || !config || disposed || leaving) return;
-        stopPolling();
-        requestSequence += 1;
-        busy = 'logout';
-        render();
-        try {
-            // Only this explicit user action clears credentials. There is no core logout API.
-            auth.clear(config.clearKeys);
-        } catch (_) {
-            busy = '';
-            screen = 'error';
-            noticeMessage = '无法清理登录信息，请重试切换账户。';
-            render();
-            announce(view().title);
-            return;
-        }
-        authToken = '';
-        current = null;
-        retryAt = null;
-        screen = 'login';
-        authExpired = false;
-        noticeMessage = '';
-        ui.consent.checked = false;
-        busy = '';
-        leaveFor(config.loginUrl, false);
+        exitToLogin();
     }
 
     function initialize() {
         noticeMessage = '';
+        diagnosticMessage = '';
+        failedAction = '';
         screen = 'loading';
         authExpired = false;
         try {
@@ -568,9 +615,12 @@
     });
     ui.refresh.addEventListener('click', function () { runRequest('refresh'); });
     ui.login.addEventListener('click', function () {
-        if (!disposed && !leaving && !reloadChangedIdentity() && !busy && config) leaveFor(config.loginUrl, false);
+        if (!disposed && !leaving && !reloadChangedIdentity() && !busy && config) exitToLogin();
     });
     ui.switchAccount.addEventListener('click', switchAccount);
+    ui.footerLogout.addEventListener('click', function () {
+        if (!disposed && !leaving && !busy && config) exitToLogin();
+    });
     document.addEventListener('visibilitychange', function () {
         if (document.hidden) {
             stopPolling();

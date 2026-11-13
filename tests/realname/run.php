@@ -13,7 +13,7 @@ if (!extension_loaded('pdo_sqlite')) {
         exit(1);
     }
 }
-foreach (['domain.php', 'domain_edges.php', 'integration.php', 'boundaries.php', 'commands.php'] as $suite) {
+foreach (['domain.php', 'domain_edges.php', 'integration.php', 'boundaries.php', 'commands.php', 'diagnostics.php', 'admin.php', 'theme.php', 'onboarding.php'] as $suite) {
     passthru($php . $extension . ' ' . escapeshellarg(__DIR__ . '/' . $suite), $status);
     if ($status !== 0) exit($status);
 }

@@ -14,13 +14,27 @@ final class Responses
         return self::privateJson(['status' => 'success', 'message' => 'success', 'data' => $data, 'error' => null]);
     }
 
+    /** Xboard's plugin CRUD table expects `data` plus a `total` count; never cached. */
+    public static function adminList(array $rows, int $total): JsonResponse
+    {
+        return self::privateJson(['data' => $rows, 'total' => $total]);
+    }
+
+    public static function adminData(array $data): JsonResponse
+    {
+        return self::privateJson(['data' => $data]);
+    }
+
     public static function error(VerificationException $error): JsonResponse
     {
-        return self::privateJson([
+        $data = [
             'status' => 'fail', 'message' => $error->getMessage(), 'data' => null,
             'error' => $error->errorCode, 'code' => $error->errorCode,
-            'verify_url' => Runtime::PAGE,
-        ], $error->httpStatus);
+            'verify_url' => Runtime::PAGE, 'plugin_version' => Runtime::VERSION,
+        ];
+        if ($error->errorCode === 'REALNAME_REQUIRED') $data['real_name_required'] = true;
+        if ($error->diagnostics() !== []) $data['diagnostics'] = $error->diagnostics();
+        return self::privateJson($data, $error->httpStatus);
     }
 
     public static function unavailable(\Throwable $error): JsonResponse

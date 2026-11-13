@@ -34,16 +34,36 @@ php tests/realname/boundaries.php
 php tests/realname/commands.php
 ```
 
+```bash
+php tests/realname/diagnostics.php
+```
+
+```bash
+php tests/realname/admin.php
+```
+
+```bash
+php tests/realname/theme.php
+```
+
+```bash
+php tests/realname/onboarding.php
+```
+
 Windows 当前工作区可用便携 PHP；例如：
 
 ```bash
 .tools/php/php.exe -d extension=pdo_sqlite tests/realname/domain.php
 ```
 
-`tests/realname/run.php` 会分进程运行五套测试，避免与旧插件的模型替身相互污染。它在便携 Windows PHP 未配置 PDO SQLite 时为子进程加上扩展选项。正常开发 PHP 应在 php.ini 中启用 PDO SQLite。
+`tests/realname/run.php` 会分进程运行九套测试，避免与旧插件的模型替身相互污染。各套通过 `bootstrap.php` 的 `realnameMigrate()` 依次执行全部插件迁移（含 1.0.4 的身份/人工状态只加列迁移）。它在便携 Windows PHP 未配置 PDO SQLite 时为子进程加上扩展选项。正常开发 PHP 应在 php.ini 中启用 PDO SQLite。
 
 覆盖内容：
 
+- 1.0.4 仪表盘软引导与退出：仪表盘内实名提示、退出登录目标、仅实际 `REALNAME_REQUIRED` 才替换错误文案、软/强制模式开关、服务端数据门禁不变。
+- 1.0.4 认证用户与运行状态管理：身份快照加密存储与解密容错、管理员/普通用户/匿名权限、分页搜索排序、输入校验、人工通过/撤销/恢复/重置对门禁与用户状态的影响、Sandbox 放行开关、运行配置保存不覆盖密钥、同步排队、禁用插件后管理接口失效、`admin_menus`/`admin_crud` 与已注册路由一致性。测试使用模型替身请求解析与真实 Illuminate Router，**不等于在真实 Xboard 管理员 SPA 中验证了 `secure_path`、Sanctum 登录态和浏览器渲染**。
+- 1.0.3 Whale UI（保留）：品牌 / Logo / 默认外观仅公开字段投影，安全 URL 与按来源收窄的图片 CSP、nonce 首屏外观脚本、无新增业务导航、输入与品牌转义。
+- 1.0.2 诊断回归（保留）：HTTP 状态和操作阶段、Guzzle / Laravel 连接异常与 cURL errno 分类、网络 / 本地客户端 / 加密错误区分、消息与 JSON 硬白名单脱敏、不保留原异常链、新建不自动重试、失败刷新不延长批准有效期。
 - Didit v3 请求、固定 origin、禁止重定向、超时、付费创建不重试、会话复用、稳定匿名账户标识、明确同意、当日额度、URL 加密和安全地址。
 - raw-body / V2 验签、Previous 签名、已签时间戳、伪造 / 过期 / 非 live / 测试回调隔离、通知持久化、幂等、旧会话关联、状态撤销和 24 小时确认 TTL。
 - live + Approved 的证件 / 活体 / 人证比对结果才放行；不接受 callback 查询参数或创建响应的直接批准。
@@ -86,6 +106,9 @@ http://localhost:8790/demo/login?state=declined
 http://localhost:8790/demo/login?state=limit
 http://localhost:8790/demo/login?state=error
 http://localhost:8790/demo/login?state=anonymous
+http://localhost:8790/demo/login?state=create-auth-error
+http://localhost:8790/demo/login?state=create-tls-error
+http://localhost:8790/demo/login?state=refresh-forbidden-error
 ```
 
 添加 `&theme=default` 切换为默认主题的包裹 token 格式；`&target=theme` 先显示一个最小主题壳，检查插件的自动引导。它不是完整 Whale 或 Xboard SPA。
@@ -98,7 +121,7 @@ BROWSER_CHANNEL=msedge npm run test:realname:browser
 
 或设置 `BROWSER_CHANNEL=chrome` / `REALNAME_PREVIEW_URL`。Playwright 浏览器未安装时默认选择本机 Edge。
 
-浏览器回归覆盖实际页面的同意 / 创建 / 继续 / 刷新、callback 伪造、审核 / 过期缓存 / 每日额度、桌面 / 320px / 深浅色 / reduced-motion、账号切换和旧响应隔离、非白名单外跳、默认主题同 tab 登录未提交 hash 的引导、域 Cookie 清理等。Didit 导航全部由 Playwright 拦截，**不访问真实认证服务**。
+浏览器回归覆盖实际页面的同意 / 创建 / 继续 / 刷新、callback 伪造、审核 / 过期缓存 / 每日额度、桌面 / 320px / 深浅色 / reduced-motion、账号切换和旧响应隔离、非白名单外跳、默认主题同 tab 登录未提交 hash 的引导、域 Cookie 清理等。新增 `browser_whale_ui.cjs` 检查门户 tokens 与几何、三态外观与持久化 / 系统跟随 / 跨页同步、键盘菜单、受限 storage、手机单列、SVG 成功状态与无业务导航；`browser_onboarding.cjs` 检查仪表盘软提示、仅 423 实名响应才替换错误文案、退出登录、强制模式回退和 logout 页面不被重定向。Didit 导航全部由 Playwright 拦截，**不访问真实认证服务**。
 
 截图保存在 `tests/output/realname-*.png`，不进入 ZIP 或 Git。测试脚本不会启动真实客户端、不操作生产账户。
 
@@ -108,4 +131,4 @@ BROWSER_CHANNEL=msedge npm run test:realname:browser
 php tools/package.php RealNameVerify
 ```
 
-输出 `dist/RealNameVerify-1.0.1.zip` 及 `.sha256`，检查包内必需文件。公开路由脚本由插件自身读取本地资源提供，不依赖升级时重新发布 public 目录文件。
+输出 `dist/RealNameVerify-1.0.4.zip` 及 `.sha256`，检查包内必需文件。公开路由脚本由插件自身读取本地资源提供，不依赖升级时重新发布 public 目录文件。

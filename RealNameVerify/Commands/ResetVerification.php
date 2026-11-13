@@ -36,7 +36,7 @@ final class ResetVerification extends Command
                 return self::SUCCESS;
             }
             $verification->reset($id);
-            $this->info('本地认证关联已撤销；每日尝试次数保留。Didit 端原有资料未删除。');
+            $this->info('本地认证关联与加密身份快照已删除；每日尝试次数保留。Didit 端原有资料未删除。');
             return self::SUCCESS;
         } catch (VerificationException $error) {
             $this->error($error->getMessage());

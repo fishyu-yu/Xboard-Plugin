@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Crypt;
 use Plugin\RealNameVerify\Support\{Settings,Verification,VerificationException,DiditWebhook,DiditClient};
 use Plugin\RealNameVerify\ThirdParty\Didit\Webhooks\CanonicalJson;
-(require dirname(__DIR__, 2) . '/RealNameVerify/database/migrations/2026_11_13_000001_create_real_name_verifications.php')->up();
+realnameMigrate();
 $n=0; function check($test,$message){global $n; ++$n;if(!$test)throw new RuntimeException('FAILED '.$message);}
 function fails(callable $f,int $status,string $code=''){try{$f();}catch(VerificationException $e){check($e->httpStatus===$status,'exception HTTP '.$e->httpStatus.' expected '.$status);if($code!=='')check($e->errorCode===$code,'exception code');return;}throw new RuntimeException('Expected failure');}
 $workflow='a1111111-1111-4111-8111-111111111111';

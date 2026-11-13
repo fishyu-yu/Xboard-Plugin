@@ -30,6 +30,21 @@ final class Settings
         return filter_var($this->config['theme_guard_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
     }
 
+    /**
+     * Test-only switch. Sandbox decisions are simulated and must never unlock production accounts
+     * unless the operator explicitly acknowledges that trade-off in the admin panel.
+     */
+    public function acceptSandboxApprovals(): bool
+    {
+        return filter_var($this->config['accept_sandbox_approvals'] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false;
+    }
+
+    /** When enabled, only the dashboard is exempt from the injected redirect; service gates still apply. */
+    public function allowDashboard(): bool
+    {
+        return filter_var($this->config['allow_dashboard'] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
+    }
+
     /** Never construct an external callback from an untrusted HTTP Host header. */
     public function siteOrigin(): string
     {

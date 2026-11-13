@@ -38,6 +38,11 @@ final class Verification
         $result = $this->withUserLock($userId, function () use ($userId, $consent): array|VerificationException {
             $now = time();
             $row = $this->record($userId);
+            // An administrator override makes the provider flow irrelevant: approved accounts
+            // need no new session, and revoked accounts must not be able to start one.
+            if ($row !== null && in_array($row['manual_status'] ?? null, ['approved', 'revoked'], true)) {
+                return $this->publicStatus($row);
+            }
             if ($row !== null && $row['session_id'] !== null) {
                 // Reuse/wait for all nonterminal sessions, even unconfirmed or stale approvals.
                 // A changed workflow requires an explicit administrative reset, not a silent new charge.
@@ -72,12 +77,17 @@ final class Verification
             $this->updateRecord($row, ['attempts_day' => $day, 'attempts' => $attempts + 1, 'vendor_data' => $vendor]);
             try {
                 $session = $this->client->createSession($vendor);
-                $encryptedUrl = Crypt::encryptString($session['url']);
             } catch (VerificationException $error) {
                 // Returning, not throwing inside the transaction, commits the consumed attempt.
                 return $error;
+            } catch (\Throwable $error) {
+                return ProviderFailure::transport($error, 'create_session');
+            }
+            try {
+                $encryptedUrl = Crypt::encryptString($session['url']);
             } catch (\Throwable) {
-                return self::unavailable();
+                // The provider may already have created a session. Do not misreport a network failure.
+                return ProviderFailure::encryption();
             }
             $this->updateRecord($row, [
                 'session_id' => $session['session_id'],
@@ -157,7 +167,7 @@ final class Verification
             foreach (array_chunk(array_values($valid), 900) as $chunk) {
                 $rows = DB::table(self::TABLE)->whereIn('user_id', $chunk)->get([
                     'user_id', 'status', 'session_id', 'vendor_data', 'workflow_id',
-                    'verified_at', 'last_checked_at',
+                    'verified_at', 'last_checked_at', 'manual_status',
                 ]);
                 foreach ($rows as $row) {
                     if ($this->freshApproval((array) $row, $now)) {
@@ -237,6 +247,8 @@ final class Verification
                 'session_url' => null, 'consent_at' => null, 'verified_at' => null,
                 'last_checked_at' => null, 'last_refresh_attempt_at' => null,
                 'last_event_id' => null, 'sync_requested_at' => null, 'next_sync_at' => null,
+                // A reset forces a new KYC session; do not keep the previous identity snapshot.
+                'identity_ciphertext' => null, 'identity_synced_at' => null, 'environment' => null,
             ]);
             // Retain the opaque account identifier and UTC daily attempt accounting.
         });
@@ -354,8 +366,8 @@ final class Verification
             );
         } catch (VerificationException $error) {
             return $error;
-        } catch (\Throwable) {
-            return self::unavailable();
+        } catch (\Throwable $error) {
+            return ProviderFailure::transport($error, 'retrieve_decision');
         }
         $now = time();
         $changes = [
@@ -365,6 +377,14 @@ final class Verification
             'next_sync_at' => $this->nextSync($decision['status'], $decision['approved'], $now),
             'sync_requested_at' => null,
         ];
+        if ($decision['environment'] !== null) $changes['environment'] = $decision['environment'];
+        if (($decision['identity'] ?? []) !== []) {
+            $ciphertext = IdentityVault::encrypt($decision['identity']);
+            if ($ciphertext !== null) {
+                $changes['identity_ciphertext'] = $ciphertext;
+                $changes['identity_synced_at'] = $now;
+            }
+        }
         $this->updateRecord($row, $changes);
         return null;
     }
@@ -386,7 +406,20 @@ final class Verification
 
     private function freshApproval(?array $row, int $now): bool
     {
-        if ($row === null || ($row['status'] ?? null) !== VerificationStatus::APPROVED
+        if ($row === null) {
+            return false;
+        }
+        // An administrator decision wins over the provider in both directions. A manual approval
+        // does not expire with the provider confirmation window; a revocation blocks even a fresh
+        // provider approval. Neither path rewrites the stored provider status.
+        $manual = $row['manual_status'] ?? null;
+        if ($manual === 'revoked') {
+            return false;
+        }
+        if ($manual === 'approved') {
+            return true;
+        }
+        if (($row['status'] ?? null) !== VerificationStatus::APPROVED
             || !is_string($row['session_id'] ?? null) || !DiditClient::isUuid($row['session_id'])
             || !is_string($row['vendor_data'] ?? null) || preg_match('/\A[0-9a-f]{64}\z/', $row['vendor_data']) !== 1
             || !$this->workflowMatches($row)) {
@@ -403,6 +436,7 @@ final class Verification
         $now = time();
         $hasSession = $row !== null && $row['session_id'] !== null;
         $providerStatus = is_string($row['status'] ?? null) && VerificationStatus::known($row['status']) ? $row['status'] : null;
+        $manual = in_array($row['manual_status'] ?? null, ['approved', 'revoked'], true) ? $row['manual_status'] : null;
         $verified = $this->freshApproval($row, $now);
         $state = $hasSession ? ($providerStatus === null ? 'error' : VerificationStatus::publicState($providerStatus)) : 'unverified';
         $attempts = ($row['attempts_day'] ?? null) === gmdate('Y-m-d', $now) ? (int) $row['attempts'] : 0;
@@ -434,18 +468,33 @@ final class Verification
             VerificationStatus::EXPIRED, VerificationStatus::KYC_EXPIRED => '本次认证已过期，请重新认证。',
             default => $hasSession ? '暂时无法确认认证状态，请刷新后重试。' : '请先完成实名认证后再使用用户服务。',
         };
-        if ($providerStatus === VerificationStatus::APPROVED && !$verified) {
+        if ($manual === 'approved') {
+            // The provider status stays visible, but only the administrator decision governs access.
+            $state = 'approved';
+            $message = '实名认证已由管理员人工确认。';
+            $canStart = false;
+            $canResume = false;
+            $url = null;
+        } elseif ($manual === 'revoked') {
+            $state = 'declined';
+            $message = '实名认证已被管理员撤销，请联系站点客服。';
+            $canStart = false;
+            $canResume = false;
+            $url = null;
+        } elseif ($providerStatus === VerificationStatus::APPROVED && !$verified) {
             $state = 'error';
             $message = (int) ($row['verified_at'] ?? 0) > 0
                 ? '认证结果已超过有效确认时间，请刷新现有会话的结果，无需重新认证。'
                 : '认证结果尚未满足生产身份核验要求（证件、活体、人证比对），请刷新或联系管理员。';
         }
-        if (!$matches) {
-            $state = 'error';
-            $message = '认证工作流配置已变更，请联系管理员重置认证状态。';
-        } elseif ($hasSession && VerificationStatus::canResume($providerStatus) && !$canResume) {
-            $state = 'error';
-            $message = '暂时无法打开现有认证会话，请联系管理员处理，勿重复创建。';
+        if ($manual === null) {
+            if (!$matches) {
+                $state = 'error';
+                $message = '认证工作流配置已变更，请联系管理员重置认证状态。';
+            } elseif ($hasSession && VerificationStatus::canResume($providerStatus) && !$canResume) {
+                $state = 'error';
+                $message = '暂时无法打开现有认证会话，请联系管理员处理，勿重复创建。';
+            }
         }
         if (!$hasSession) {
             $providerStatus = null;
@@ -457,7 +506,7 @@ final class Verification
         }
         $result = [
             'required' => true, 'verified' => $verified, 'state' => $state,
-            'provider_status' => $providerStatus, 'can_start' => $canStart,
+            'provider_status' => $providerStatus, 'manual' => $manual, 'can_start' => $canStart,
             'can_resume' => $canResume, 'verification_url' => $url,
             'attempts_remaining' => $remaining, 'retry_after' => $retryAfter, 'message' => $message,
         ];
@@ -466,12 +515,149 @@ final class Verification
                 $result[$key] = (int) $row[$column];
             }
         }
+        if ($manual === 'approved' && (int) ($row['manual_at'] ?? 0) > 0) {
+            $result['verified_at'] = (int) $row['manual_at'];
+        }
         return $result;
     }
 
-    private static function unavailable(): VerificationException
+    /**
+     * Effective local access state used by the admin table. Distinct from the provider status:
+     * an administrator override or an expired confirmation changes the outcome.
+     */
+    public function localState(?array $row): string
     {
-        return new VerificationException('认证服务暂时不可用，请稍后重试。', 503, 'REALNAME_PROVIDER_UNAVAILABLE');
+        if ($row === null) {
+            return 'unverified';
+        }
+        $manual = $row['manual_status'] ?? null;
+        if ($manual === 'revoked') {
+            return 'revoked';
+        }
+        if ($manual === 'approved') {
+            return 'manual_approved';
+        }
+        if ($this->freshApproval($row, time())) {
+            return 'approved';
+        }
+        if (($row['session_id'] ?? null) === null) {
+            return 'unverified';
+        }
+        if (!$this->workflowMatches($row)) {
+            return 'error';
+        }
+        $status = is_string($row['status'] ?? null) && VerificationStatus::known($row['status']) ? $row['status'] : null;
+        if ($status === null) {
+            return 'error';
+        }
+        // A provider approval that is not fresh (stale confirmation or missing approved steps)
+        // must not read as "approved" in the admin table.
+        return $status === VerificationStatus::APPROVED ? 'stale' : VerificationStatus::publicState($status);
+    }
+
+    /** Set, change or clear the administrator override; the provider record is never rewritten. */
+    public function setManualStatus(int $userId, ?string $status, string $reason, int $operatorId): void
+    {
+        if (!in_array($status, [null, 'approved', 'revoked'], true)) {
+            throw new VerificationException('无效的人工认证状态。', 422, 'REALNAME_ADMIN_INVALID');
+        }
+        $reason = self::adminReason($reason);
+        if ($status !== null && $reason === '') {
+            throw new VerificationException('人工通过或撤销必须填写原因。', 422, 'REALNAME_ADMIN_REASON_REQUIRED');
+        }
+        if ($operatorId < 1) {
+            throw new VerificationException('无法确认管理员身份，请重新登录。', 403, 'REALNAME_ADMIN_REQUIRED');
+        }
+        $this->withUserLock($userId, function () use ($userId, $status, $reason, $operatorId): void {
+            $row = $this->record($userId);
+            if ($row === null) {
+                $row = $this->createRecord($userId, time());
+            }
+            $now = time();
+            $this->updateRecord($row, [
+                'manual_status' => $status,
+                'manual_reason' => $reason === '' ? null : $reason,
+                'manual_by' => $operatorId,
+                'manual_at' => $now,
+                'last_admin_action' => $status === null ? 'restore' : ($status === 'approved' ? 'approve' : 'revoke'),
+                'last_admin_reason' => $reason === '' ? null : $reason,
+                'last_admin_at' => $now,
+            ]);
+        });
+    }
+
+    /** Clear the session/identity so the account must run a new KYC; manual override is kept. */
+    public function adminReset(int $userId, string $reason, int $operatorId): void
+    {
+        $reason = self::adminReason($reason);
+        if ($reason === '') {
+            throw new VerificationException('重置认证必须填写原因。', 422, 'REALNAME_ADMIN_REASON_REQUIRED');
+        }
+        if ($operatorId < 1) {
+            throw new VerificationException('无法确认管理员身份，请重新登录。', 403, 'REALNAME_ADMIN_REQUIRED');
+        }
+        $this->withUserLock($userId, function () use ($userId, $reason, $operatorId): void {
+            $row = $this->record($userId);
+            if ($row === null) {
+                throw new VerificationException('该账户没有可重置的认证记录。', 404, 'REALNAME_ADMIN_NOT_FOUND');
+            }
+            $now = time();
+            $this->updateRecord($row, [
+                'session_id' => null, 'workflow_id' => null, 'status' => null,
+                'session_url' => null, 'consent_at' => null, 'verified_at' => null,
+                'last_checked_at' => null, 'last_refresh_attempt_at' => null,
+                'last_event_id' => null, 'sync_requested_at' => null, 'next_sync_at' => null,
+                'identity_ciphertext' => null, 'identity_synced_at' => null, 'environment' => null,
+                'last_admin_action' => 'reset', 'last_admin_reason' => $reason, 'last_admin_at' => $now,
+            ]);
+            // Manual override and the UTC daily attempt accounting are deliberately retained.
+        });
+    }
+
+    /** Schedule every existing session for the next scheduler run. No provider call in the request. */
+    public function queueSync(): int
+    {
+        $now = time();
+        try {
+            return DB::table(self::TABLE)->whereNotNull('session_id')->update([
+                'next_sync_at' => $now, 'sync_requested_at' => $now, 'updated_at' => $now,
+            ]);
+        } catch (\Throwable) {
+            throw self::storageUnavailable();
+        }
+    }
+
+    /** Aggregate counters for the runtime page; no identity data or provider payload is read. */
+    public function adminCounts(): array
+    {
+        try {
+            $table = DB::table(self::TABLE);
+            $now = time();
+            return [
+                'records' => (clone $table)->count(),
+                'provider_approved' => (clone $table)->where('status', VerificationStatus::APPROVED)->count(),
+                'manual_approved' => (clone $table)->where('manual_status', 'approved')->count(),
+                'manual_revoked' => (clone $table)->where('manual_status', 'revoked')->count(),
+                'with_identity' => (clone $table)->whereNotNull('identity_ciphertext')->count(),
+                'pending_sessions' => (clone $table)->whereNotNull('session_id')->whereIn('status', [
+                    VerificationStatus::NOT_STARTED, VerificationStatus::IN_PROGRESS,
+                    VerificationStatus::AWAITING_USER, VerificationStatus::RESUBMITTED,
+                    VerificationStatus::IN_REVIEW,
+                ])->count(),
+                'due_sessions' => (clone $table)->whereNotNull('session_id')->where('next_sync_at', '<=', $now)->count(),
+                'last_checked_at' => (int) ((clone $table)->max('last_checked_at') ?? 0),
+                'last_identity_synced_at' => (int) ((clone $table)->max('identity_synced_at') ?? 0),
+            ];
+        } catch (\Throwable) {
+            throw self::storageUnavailable();
+        }
+    }
+
+    private static function adminReason(string $reason): string
+    {
+        $reason = preg_replace('/\s+/u', ' ', trim($reason));
+        $reason = is_string($reason) ? mb_substr($reason, 0, 190) : '';
+        return preg_match('/[\x00-\x1f\x7f]/', $reason) === 1 ? '' : $reason;
     }
 
     private static function storageUnavailable(): VerificationException

@@ -21,8 +21,7 @@ use Plugin\RealNameVerify\Support\Runtime;
 use Plugin\RealNameVerify\Support\Settings;
 use Plugin\RealNameVerify\Support\Verification;
 
-$migration = require dirname(__DIR__, 2) . '/RealNameVerify/database/migrations/2026_11_13_000001_create_real_name_verifications.php';
-$migration->up();
+realnameMigrate();
 Http::preventStrayRequests();
 Http::fake();
 app()->instance('log', new class {

@@ -1,5 +1,14 @@
 # Third-party notices
 
+## Whale-Theme portal identity and appearance reference
+
+- Project: [fishyu-yu/Whale-Theme](https://github.com/fishyu-yu/Whale-Theme), version 2.1.6.
+- Inspected source commit: `9443a0a8318df92fdf626e28ab98d091db5de48d`.
+- Original logo source: `ez-theme-r/src/assets/images/whale-logo.svg`; copied to `resources/assets/whale-logo.svg`. Its fixed stroke is changed to `currentColor`, with accessibility-only attributes added. The two original path geometries are unchanged.
+- Copyright: Copyright (c) 2026 Whale Network Theme contributors.
+- License: MIT; the complete license is retained at `ThirdParty/WhaleTheme/LICENSE`. This license remains applicable to the copied logo regardless of the repository's proprietary license.
+- The independent certification page follows the current portal's palette, 1240px layout, capsule controls, and 24px cards. Its small appearance controller interoperates with `whale-appearance = system | light | dark` and does not embed Vue, the original theme bundle, or third-party Elegant reference artwork. No theme source files are modified.
+
 ## Didit PHP SDK — private webhook verification subset
 
 - Project: [didit-protocol/sdk-php](https://github.com/didit-protocol/sdk-php)

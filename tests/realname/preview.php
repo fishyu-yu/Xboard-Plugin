@@ -27,24 +27,25 @@ $workflow = '11111111-2222-3333-4444-555555555555';
 $sessionId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 $demoToken = 'Bearer realname-preview-panel-token';
 $demoUrl = 'https://verify.didit.me/session/realname-preview-session';
+$themes = ['whale' => 'Whale-Network', 'default' => 'Xboard'];
+if ($path === '/demo/login') {
+    $_SESSION = ['state' => $state, 'theme' => $themes[$_GET['theme'] ?? 'whale'] ?? 'Whale-Network', 'soft' => ($_GET['soft'] ?? '1') !== '0'];
+}
 $settings = [
     'api_key' => 'preview-not-a-live-key', 'webhook_secret' => 'preview-not-a-live-webhook-secret',
     'workflow_id' => $workflow, 'panel_url' => 'https://panel.example.test',
     'privacy_policy_url' => 'https://example.test/privacy',
+    'allow_dashboard' => $_SESSION['soft'] ?? true,
 ];
-$themes = ['whale' => 'Whale-Network', 'default' => 'Xboard'];
-if ($path === '/demo/login') {
-    $_SESSION = ['state' => $state, 'theme' => $themes[$_GET['theme'] ?? 'whale'] ?? 'Whale-Network'];
-}
-app()->instance('settings', ['app_name' => 'NEXUS', 'app_url' => 'https://panel.example.test', 'frontend_theme' => $_SESSION['theme'] ?? 'Whale-Network']);
-$migration = require dirname(__DIR__, 2) . '/RealNameVerify/database/migrations/2026_11_13_000001_create_real_name_verifications.php';
-$migration->up();
+app()->instance('settings', ['app_name' => 'Whale Network', 'app_url' => 'https://panel.example.test', 'frontend_theme' => $_SESSION['theme'] ?? 'Whale-Network']);
+realnameMigrate();
 $user = User::create(['id' => 1, 'email' => 'preview@example.test']);
 
 function demoRecord(string $state, string $workflow, string $sessionId, string $url): ?array
 {
     $statuses = ['pending' => 'In Progress', 'review' => 'In Review', 'approved' => 'Approved', 'stale' => 'Approved',
-        'declined' => 'Declined', 'abandoned' => 'Abandoned', 'expired' => 'Expired', 'limit' => 'Declined', 'error' => 'In Progress'];
+        'declined' => 'Declined', 'abandoned' => 'Abandoned', 'expired' => 'Expired', 'limit' => 'Declined', 'error' => 'In Progress',
+        'refresh-forbidden-error' => 'In Progress'];
     if (!isset($statuses[$state])) return null;
     return [
         'user_id' => 1, 'session_id' => $sessionId, 'vendor_data' => str_repeat('a', 64), 'workflow_id' => $workflow,
@@ -92,10 +93,17 @@ if ($path === '/demo/state') {
 Http::preventStrayRequests();
 Http::fake(function (\Illuminate\Http\Client\Request $request) use ($sessionId, $workflow, $demoUrl) {
     if ($request->method() === 'POST') {
+        if (($_SESSION['state'] ?? '') === 'create-auth-error') return Http::response(['message' => 'DO_NOT_LEAK fictional key details'], 401);
+        if (($_SESSION['state'] ?? '') === 'create-tls-error') {
+            $inner = new \GuzzleHttp\Exception\ConnectException('DO_NOT_LEAK fictional transport details',
+                new \GuzzleHttp\Psr7\Request('POST', 'https://verification.didit.me/v3/session/'), null, ['errno' => 60]);
+            throw new \Illuminate\Http\Client\ConnectionException('DO_NOT_LEAK', 0, $inner);
+        }
         return Http::response(['session_id' => $sessionId, 'vendor_data' => $request['vendor_data'],
             'workflow_id' => $workflow, 'url' => $demoUrl, 'status' => 'Not Started'], 201);
     }
     if (($_SESSION['state'] ?? '') === 'error') return Http::response(['message' => 'fictional provider outage'], 503);
+    if (($_SESSION['state'] ?? '') === 'refresh-forbidden-error') return Http::response(['message' => 'DO_NOT_LEAK fictional permission details'], 403);
     $row = DB::table(Verification::TABLE)->where('user_id', 1)->first();
     return Http::response(['session_id' => $sessionId, 'vendor_data' => $row?->vendor_data, 'workflow_id' => $workflow,
         'environment' => 'live', 'status' => $_SESSION['provider_status'] ?? ($row?->status ?? 'In Progress'),

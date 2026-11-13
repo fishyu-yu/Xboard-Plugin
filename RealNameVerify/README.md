@@ -1,22 +1,83 @@
-# Didit 实名认证 v1.0.1
+# Didit 实名认证 v1.0.4
 
 Xboard 独立功能插件。未完成身份认证的账户不能下单、结算、兑换礼品卡、读取订阅或使用其他用户功能；用户中心会引导到独立认证页面。通过 Didit 的证件核验、活体检测和人证比对后恢复使用。
+
+## 1.0.4 仪表盘软引导与退出登录
+
+- 未实名用户默认可以进入**仪表盘**：仪表盘上显示实名提示、前往认证和退出登录入口；套餐、订单、账户设置等其他用户页面仍跳转认证页。可在插件配置关闭「未实名时允许进入仪表盘」，恢复所有页面强制跳转。
+- **所有真实用户数据仍由服务端门禁拦截**。软引导只是页面呈现，`/api/v1/user/*`、订阅、订单、节点和其他业务数据不会因进入仪表盘而开放。
+- 仪表盘错误只在实际收到 `REALNAME_REQUIRED`（HTTP 423 / 明确的 `real_name_required`）时替换为实名说明；网络、500、配置、认证服务故障等错误保持原提示，不会统一伪装成“未实名”。仅对当前主题明确显示的通用仪表盘错误做这一替换，其他错误文字不改。
+- 认证页和仪表盘提示始终提供**退出登录**。退出使用主题已有的 `?logout=true` 清理入口并导航到登录页，避免强制跳转后无法退出；会清除同源认证存储，未认证状态不会再被锁定。
+- 退出只结束当前浏览器的登录状态；本插件不新增服务端 token 吊销接口，服务端 token 的过期/吊销仍按 Xboard 既有机制。
+- 认证页的注销入口和页脚「退出登录」在配置加载后始终可见，不再依赖前端是否成功读取到特定主题的 token 键。
+
+### 认证用户与运行状态管理（Xboard 原后台）
+
+- 不新开独立后台：在现有「插件管理 → Didit 实名认证」导航内增加两个页面，使用 Xboard 自带的 `admin_menus` / `admin_crud` 渲染。
+- **认证用户**：分页、邮箱/用户 ID 搜索与排序；显示 Didit decision 中的姓名、身份编码、证件类型/签发国、出生日期和本地放行状态。可对单个账户执行「人工通过」「撤销认证」「恢复自动判定」「重置会话并要求重新认证」。
+- **运行状态**：API Key / Workflow / Webhook Secret / 用户中心地址是否就绪、当前记录与同步队列数量、最近确认时间；可调整页面引导、仪表盘放行、每日创建次数、Sandbox 放行，并可「保存时排入一次同步」。
+- 管理接口挂在 Xboard 管理员路径 `api/v2/{secure_path}/plugin/real-name-verify/*`，使用核心 Sanctum + `is_admin` 校验；匿名或普通用户 token 一律 403。响应 `no-store`，不返回 API Key、Webhook Secret、会话 URL 或 `vendor_data`。
+- 人工通过/撤销只写 `manual_status`，**不改写 Didit 原始 `status` / `verified_at`**。人工通过不随 24 小时确认窗口过期；人工撤销优先于任何 Didit Approved；「恢复自动判定」清除人工覆盖。重置会清除会话关联与加密身份快照，保留人工状态和当日次数。存在人工状态时用户不能新建认证会话，需要重新走 Didit 流程时请先「恢复自动判定」再「重置」。
+- 所有人工操作必须填写原因（2–190 字），记录 `manual_by` / `manual_at` / `manual_reason` 与 `last_admin_*`，并写站点日志；日志不记录原因内容、邮箱或身份字段。
+- 后台菜单需要包含 `admin_menus` / `admin_crud` 插件运行时的新版 Xboard（2026-11-13 `d826a3b` 起）。旧版会忽略这些声明，插件主体、认证页与服务端门禁不受影响。
+- 1.0.4 之前已有的认证记录没有身份快照；用户下次刷新结果或调度复查读取 decision 时会自动补充，重置后则需要重新认证才能再次生成。姓名/编码等字段不可在后台手工编辑，避免与 Didit 结果不一致。
+
+从 1.0.3 直接上传 1.0.4 ZIP 升级，新增一条**只加列、不改写历史记录**的迁移（`environment`、加密身份快照、人工状态与审计列）；保留原有 Didit 配置和认证记录。升级后按部署方式重载 PHP / Octane / 队列并发起一次迁移检查。软引导配置默认开启，若站点仍需原有强制跳转行为，请在插件设置关闭「未实名时允许进入仪表盘」。
+
+## 1.0.3 Whale-Theme 界面重构
+
+认证页对齐 [Whale-Theme 2.1.6](https://github.com/fishyu-yu/Whale-Theme) 的现行门户界面，而不是旧版深蓝营销页或暖灰独立卡片：
+
+- 1240px 门户容器、品牌页头、29px 页面标题、24px 细边框卡片，以及随深浅色反转的胶囊主按钮。
+- 桌面为认证状态 / 操作与流程 / 隐私说明双列；760px 以下改为单列，适配 320px 手机。
+- 从已保存的 `theme_<当前主题名>` 读取公开的品牌、Logo 和默认外观，留空继承站点名称 / Logo。仅投影这几个公开字段，**不把完整主题配置送到浏览器**。
+- 默认标识采用该主题原创鲸鱼轮廓，并保留 MIT 来源与许可；自定义 Logo 支持同源根相对路径和 HTTPS，加载失败显示本地标识。图片 CSP 只增加已配置 Logo 的来源，不放开脚本或 API 连接。
+- 外观菜单与主题共享 `whale-appearance`（`system` / `light` / `dark`），支持键盘、跨页变化、实时系统偏好。旧 `theme` 键只作为解析后的颜色缓存，**不拿它覆盖用户的跟随系统选择**。
+- 保留 1.0.2 的脱敏错误诊断，减少重复文案。页面不展示未认证可用的套餐、订单或其他业务导航，**未改变认证门禁、计费重试、审批与限额规则**。
+
+从 1.0.1 / 1.0.2 直接上传 1.0.3 ZIP 升级即可，无新迁移，不要先卸载或清除认证记录。保留原有 Didit 配置，按部署方式重载 PHP / Octane / 队列并清除认证页缓存。本次 UI 重构**不解决 Didit HTTP 403 的应用权限 / 授权问题**，诊断与 HTTP-only 上线边界继续有效。不修改 Whale 主题源码，也不依赖 Vue / 主题打包资源运行。
+
+## 1.0.2 诊断补丁
+
+本版修复旧版将多种故障合并成「认证服务暂时不可用」的问题，并按实际操作显示「新建认证会话失败」「刷新认证结果失败」或「读取状态失败」。**它改进可定位性，不代表已查明或修复目标服务器的真实配置 / 网络问题。**
+
+- 页面错误区和 JSON 错误响应会保留固定诊断代码、操作阶段、原始 Didit HTTP 状态；可识别时附安全的 cURL 错误号与 API 版本。
+- 不返回第三方响应原文、请求 URL、API Key、panel token、会话 URL、个人资料或异常堆栈；诊断字段采用硬白名单。
+- Didit 的 HTTP 401 / 403 属于第三方鉴权 / 权限问题，本地仍返回服务错误，**不会误注销面板用户**。
+- 新建会话不自动重试；错误页的「重试读取状态」只读本站 GET，不再次创建或增加新建次数。新建请求本身的尝试计数规则保持不变。
+- 前端请求等待上限调整为 25 秒，留出服务端 15 秒第三方请求及返回诊断的时间；服务端超时和重定向安全策略不变。
+
+| 诊断代码（省略 `REALNAME_` 前缀） | 含义 / 建议 |
+| --- | --- |
+| `PROVIDER_AUTH_FAILED`，Didit HTTP 401 | 检查应用 API Key 是否有效及属于正确应用；不要把 Webhook Secret 当 API Key |
+| `PROVIDER_FORBIDDEN`，HTTP 403 | 检查应用权限、Workflow 授权和 IP 限制 |
+| `PROVIDER_BAD_REQUEST`，HTTP 400 / 422 | 核对 Workflow ID、发布状态及 callback 设置；不表示这些项目一定全部错误 |
+| `PROVIDER_NOT_FOUND`，HTTP 404 | 检查 API 路径 / 版本、资源所属应用及会话 / 工作流是否存在 |
+| `PROVIDER_PAYMENT_REQUIRED` / `PROVIDER_RATE_LIMITED` | Didit HTTP 402 计费限制或 429 请求限制，先检查控制台，不要反复创建 |
+| `PROVIDER_DNS_FAILED` / `PROVIDER_CONNECTION_FAILED` | 面板服务器的 DNS、出站网络、代理或防火墙问题 |
+| `PROVIDER_TIMEOUT`，cURL 28 | 请求超时；不能据此认定没有创建会话，因此不自动重试 |
+| `PROVIDER_TLS_FAILED`，例如 cURL 60 / 77 | 检查 CA 证书、系统时间及代理；**不要关闭 TLS 校验** |
+| `PROVIDER_CLIENT_ERROR` | 本地请求构建 / PHP HTTP 客户端依赖异常，不假称是 Didit 宕机 |
+| `ENCRYPTION_FAILED` | Didit 已返回会话，但本地加密保存失败；检查现有 `APP_KEY` 和加密组件，**不要重新生成或随意更换 APP_KEY** |
+| `INVALID_RESPONSE` | 响应格式或账户 / 会话关联未通过校验；门禁继续拒绝，不会为了诊断而放行 |
+
+从 1.0.1 升级：备份后直接上传 1.0.2 ZIP 执行升级，**不要先卸载或清除认证记录**。本补丁无新迁移、不修改现有密钥配置、状态 / 限额和审批规则。按原部署方式重载 PHP / Octane / 队列进程并清除认证页缓存。重现一次后，只需向维护者提供错误区的诊断行或脱敏 JSON；不要提供 Authorization、API Key 或身份证件资料。
 
 ## 安装前先看
 
 - **v1.0 仅支持 HTTP 节点同步，不支持当前 Xboard 的 WebSocket 节点模式。** 上游的 WS 增量授权没有可拒绝的插件钩子，全量过滤不足以防止绕过。启用前必须停止旧 `ws-server` daemon、关闭 Supervisor / systemd 的自动拉起，并让节点使用 HTTP 同步；插件启用时会拒绝新 WS 启动 / 重启 / reload。若你的站点必须使用 WS，**不要启用本安装包**。插件无法追溯控制从未加载它的既有进程，不会声称已解决此限制。
 - **启用后立即对全部现有账户生效**，不会把老用户或已有套餐自动标记为已认证。先在独立测试站确认配置，再安排生产启用时间并通知用户。
 - 管理后台和支付通知不受此门禁影响，避免管理员无法配置或已收款订单无法入账。管理员 / 员工使用自己的用户中心购买时仍需认证，没有隐性豁免。
-- 本插件对接 **Didit v3、live 应用**。Sandbox 的模拟通过不能解锁生产账户；本地演示 / 测试不是真实认证。
+- 本插件对接 **Didit v3、live 应用**。Sandbox 结果默认拒绝；只有在测试站由管理员显式打开「接受 Sandbox 通过（仅测试）」后，模拟通过才会解锁账户，生产环境必须保持关闭。本地演示 / 测试不是真实认证。
 - 必须使用 HTTPS、与用户中心**同源**的认证地址。插件不支持跨域读取主题登录凭据。
 - 本插件核验身份，不承诺特定国家证件都受 Didit 支持，也不替代站点的合规、隐私政策或法务评估。
 
 ## 安装
 
 1. 先确认节点使用 HTTP 同步。如曾启用 WebSocket，停止旧 daemon，并关闭 Supervisor / systemd / Docker 重启策略的自动拉起，再执行后续步骤。
-2. 将 `dist/RealNameVerify-1.0.1.zip` 上传到 Xboard 管理后台的插件管理页面。
+2. 将 `dist/RealNameVerify-1.0.4.zip` 上传到 Xboard 管理后台的插件管理页面。
 3. 安装「Didit 实名认证」，**先填写下节配置，再启用**。
-4. 安装时 Xboard 自动运行插件迁移，创建 `real_name_verifications` 表；不修改核心用户表。
+4. 安装时 Xboard 自动运行插件迁移，创建 `real_name_verifications` 表，并执行 1.0.4 的只加列迁移（身份快照与人工状态列）；不修改核心用户表。
 5. 按站点现有方式重载 PHP / Octane / 队列工作进程，并清除用户中心 HTML 的 CDN / 反向代理缓存。旧 worker 若从未加载插件，不能靠运行时配置刷新补上门禁。
 6. 确认 Xboard 原有的每分钟调度正常运行。Webhook 的待同步状态由调度或用户点击「刷新认证状态」拉取确认。
 
@@ -118,7 +179,7 @@ https://你的用户中心域名/real-name-verify
 - 自动引导可在插件配置中关闭；**关闭不会关闭服务端拦截**。
 - 主题若把 API 指向另一个 origin、改了登录存储格式、根页面不是 Xboard 的 `/`，需另行适配；当前版本不猜测未知凭据。
 - 若站点额外设置 CSP，须允许插件的同源脚本与样式。插件会尽量沿用现有 script nonce，但**不会削弱或移除站点 CSP**。阻止脚本时后端仍拦截，自动跳转可能不可用。
-- CDN / Nginx 不应静态缓存 `/`、`/real-name-verify`、`/api/v1/real-name-verify/*` 或 `423` 响应。已有缓存需要主动清除，不能只依赖新增响应头。
+- CDN / Nginx 不应静态缓存 `/`、`/real-name-verify`、`/api/v1/real-name-verify/*`、管理员路径下的 `/api/v2/{secure_path}/plugin/real-name-verify/*` 或 `423` 响应。已有缓存需要主动清除，不能只依赖新增响应头。
 
 ## 审批变更、调度与故障恢复
 
@@ -145,7 +206,7 @@ php artisan realname:sync --limit=25
 php artisan realname:reset 123
 ```
 
-命令会交互确认；自动化可显式加 `--force`。不会将账户标记为通过，不清除当日尝试计数，不删除 Didit 资料，也不会让旧会话的回调重新绑定到账户。没有「手动通过」接口。
+命令会交互确认；自动化可显式加 `--force`。不会将账户标记为通过，不清除当日尝试计数，不删除 Didit 资料，也不会让旧会话的回调重新绑定到账户。命令行不提供人工放行；需要人工通过/撤销时使用后台「认证用户」页（管理员权限、必须填写原因）。
 
 ## 安全和数据
 
@@ -155,13 +216,14 @@ php artisan realname:reset 123
 - 长期 worker 的每次检查都从主数据库读取插件启用状态和配置，不依赖已加载的 PluginManager 配置副本；修改 Workflow / 密钥或禁用插件不会一直沿用旧值。首次安装、启用和更新代码仍必须按部署方式重载 worker。
 - 会话创建、刷新、重置和回调更新在数据库中锁定已有核心用户行，防止首次创建并发重复会话和旧响应覆盖新会话。不依赖进程内数组锁作为生产并发保证。
 - Didit 会话 URL 是 bearer capability，使用 Laravel `APP_KEY` 加密后保存；只向该账户已鉴权的页面 API 返回，前端再次校验 Didit HTTPS 域名。
-- 本地保存会话 ID、状态、匿名标识、尝试计数和时间，不保存姓名、证件号码、证件 / 人脸图片、完整 decision 或 Webhook payload。错误响应和日志不输出密钥或第三方原文。
+- 本地保存会话 ID、状态、匿名标识、尝试计数和时间；另保存 Didit decision 中的最小身份快照（姓名、证件号码、证件类型、签发国家、出生日期），使用 `APP_KEY` 加密写入 `identity_ciphertext`。不保存证件 / 人脸图片、完整 decision 或 Webhook payload。重置认证会删除身份快照；错误响应和日志不输出密钥、身份字段或第三方原文。
+- 后台管理接口位于插件自带路由，但使用 Xboard 核心 Sanctum 管理员校验；`manual_status` 与审计列由人工操作写入，Webhook、调度和用户请求都不能修改它们。管理员页面仍受 Xboard 账户安全与 `banned` 状态约束。
 - 页面使用 nonce CSP、禁止嵌入、禁止索引、`no-store`、`no-referrer`；长期 panel token 不进入 URL、Didit metadata 或回跳地址。
 - 禁用插件会停止新请求的门禁，不删除记录。**卸载可能由 Xboard 回滚迁移并删除本地记录**；先备份并核对上游迁移行为。重装后的本地状态不保留，不要在生产随意卸载。
 
 ## 兼容依据与验证边界
 
-按 2026-11-13 检查的 [cedar2025/Xboard `d826a3b`](https://github.com/cedar2025/Xboard/commit/d826a3b32f73bde24acce2a3ab033c6538ce121d)，PHP 8.2+ / Laravel 12 插件系统开发。依赖 `InitializePlugins` 在路由匹配前初始化、插件 routes 自动加载、`order.create.before`、`client.subscribe.before`、`server.users.get` 和 Telegram 的现有钩子。
+按 2026-11-13 检查的 [cedar2025/Xboard `d826a3b`](https://github.com/cedar2025/Xboard/commit/d826a3b32f73bde24acce2a3ab033c6538ce121d)，PHP 8.2+ / Laravel 12 插件系统开发。依赖 `InitializePlugins` 在路由匹配前初始化、插件 routes 自动加载、`order.create.before`、`client.subscribe.before`、`server.users.get` 和 Telegram 的现有钩子。后台管理页依赖同一提交起的 `admin_menus` / `admin_crud` 运行时、`secure_path` 管理员前缀与 Sanctum `is_admin` 校验。
 
 官方参考：
 

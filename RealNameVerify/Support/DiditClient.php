@@ -33,13 +33,13 @@ final class DiditClient
         try {
             // Do not retry a billable creation, including on connection failures.
             $response = $this->request()->post(self::ENDPOINT, $body);
-        } catch (\Throwable) {
-            throw self::unavailable();
+        } catch (\Throwable $error) {
+            throw ProviderFailure::transport($error, 'create_session');
         }
         if ($response->status() !== 201) {
-            throw self::unavailable();
+            throw ProviderFailure::http($response->status(), 'create_session');
         }
-        $data = $this->decode($response);
+        $data = $this->decode($response, 'create_session');
         $sessionId = $data['session_id'] ?? null;
         $url = $data['url'] ?? null;
         if (!is_string($sessionId) || !self::isUuid($sessionId)
@@ -47,7 +47,7 @@ final class DiditClient
             || !is_string($data['workflow_id'] ?? null) || !self::sameUuid($workflow, $data['workflow_id'])
             || !is_string($data['vendor_data'] ?? null) || !hash_equals($vendorData, $data['vendor_data'])
             || !is_string($data['status'] ?? null)) {
-            throw self::invalidResponse();
+            throw ProviderFailure::invalidResponse('create_session', $response->status());
         }
 
         return [
@@ -64,38 +64,44 @@ final class DiditClient
      * Discard the full decision immediately after extracting this reduced result.
      * Only this endpoint can confirm approval; create/callback/webhook statuses cannot.
      *
-     * @return array{status:?string, approved:bool}
+     * @return array{status:?string, approved:bool, environment:?string, identity:array<string,string>}
      */
     public function retrieveDecision(string $sessionId, string $vendorData, string $workflowId): array
     {
         $this->settings->requireCredentials();
         if (!self::isUuid($sessionId) || !self::isUuid($workflowId) || $vendorData === '') {
-            throw self::invalidResponse();
+            throw ProviderFailure::invalidResponse('retrieve_decision');
         }
         try {
             $response = $this->request()->get(self::ENDPOINT . rawurlencode($sessionId) . '/decision/');
-        } catch (\Throwable) {
-            throw self::unavailable();
+        } catch (\Throwable $error) {
+            throw ProviderFailure::transport($error, 'retrieve_decision');
         }
         if ($response->status() !== 200) {
-            throw self::unavailable();
+            throw ProviderFailure::http($response->status(), 'retrieve_decision');
         }
-        $data = $this->decode($response);
+        $data = $this->decode($response, 'retrieve_decision');
         if (!is_string($data['session_id'] ?? null) || !self::sameUuid($sessionId, $data['session_id'])
             || !is_string($data['vendor_data'] ?? null) || !hash_equals($vendorData, $data['vendor_data'])
             || (array_key_exists('workflow_id', $data)
                 && (!is_string($data['workflow_id']) || !self::sameUuid($workflowId, $data['workflow_id'])))
             || !is_string($data['status'] ?? null)) {
-            throw self::invalidResponse();
+            throw ProviderFailure::invalidResponse('retrieve_decision', $response->status());
         }
         $status = VerificationStatus::known($data['status']) ? $data['status'] : null;
+        $environment = is_string($data['environment'] ?? null) && in_array($data['environment'], ['live', 'sandbox'], true)
+            ? $data['environment'] : null;
+        $live = $environment === 'live';
+        $sandboxAccepted = $environment === 'sandbox' && $this->settings->acceptSandboxApprovals();
         $approved = $status === VerificationStatus::APPROVED
-            && ($data['environment'] ?? null) === 'live'
+            && ($live || $sandboxAccepted)
             && $this->hasApprovedStep($data['id_verifications'] ?? null)
             && $this->hasApprovedStep($data['liveness_checks'] ?? null)
             && $this->hasApprovedStep($data['face_matches'] ?? null);
+        // Only the minimal identity snapshot leaves this method; images and full reports are dropped here.
+        $identity = IdentityVault::extract($data);
 
-        return ['status' => $status, 'approved' => $approved];
+        return ['status' => $status, 'approved' => $approved, 'environment' => $environment, 'identity' => $identity];
     }
 
     public static function isUuid(string $value): bool
@@ -134,15 +140,15 @@ final class DiditClient
     }
 
     /** @return array<string,mixed> */
-    private function decode(Response $response): array
+    private function decode(Response $response, string $operation): array
     {
         try {
             $data = json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR);
         } catch (\Throwable) {
-            throw self::invalidResponse();
+            throw ProviderFailure::invalidResponse($operation, $response->status());
         }
         if (!is_array($data) || array_is_list($data)) {
-            throw self::invalidResponse();
+            throw ProviderFailure::invalidResponse($operation, $response->status());
         }
         return $data;
     }
@@ -158,15 +164,5 @@ final class DiditClient
             }
         }
         return false;
-    }
-
-    private static function unavailable(): VerificationException
-    {
-        return new VerificationException('认证服务暂时不可用，请稍后重试。', 503, 'REALNAME_PROVIDER_UNAVAILABLE');
-    }
-
-    private static function invalidResponse(): VerificationException
-    {
-        return new VerificationException('无法确认认证结果，请稍后刷新或联系站点管理员。', 503, 'REALNAME_INVALID_RESPONSE');
     }
 }

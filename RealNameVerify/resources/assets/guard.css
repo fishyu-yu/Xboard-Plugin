@@ -1,12 +1,42 @@
-/* Loaded before theme scripts. Only the guidance bridge adds this class. */
-html.realname-checking body > *:not(script):not(style):not(link):not(.realname-guard-message) { visibility: hidden !important; }
-.realname-guard-message { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: #faf9f5; color: #2d2a26; font: 14px/1.7 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif; text-align: center; }
-.realname-guard-message h1 { margin: 0; font-size: 18px; font-weight: 600; }
-.realname-guard-message p { max-width: 400px; margin: 0 0 8px; color: #6d6760; }
-.realname-guard-message a { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; width: min(100%, 320px); padding: 8px 14px; border: 1px solid #cecac4; border-radius: 6px; color: inherit; background: #fffdf9; text-decoration: none; }
-.realname-guard-message a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-@media (prefers-color-scheme: dark) {
-    .realname-guard-message { background: #151412; color: #f6f4f1; }
-    .realname-guard-message p { color: #b0aaa1; }
-    .realname-guard-message a { border-color: #46423d; background: #24211e; }
+/* Loaded before theme scripts. Use the host portal's own palette when the guidance bridge blocks it. */
+html.realname-checking body > *:not(script):not(style):not(link):not(.realname-guard-message):not(.realname-dashboard-notice) { visibility: hidden !important; }
+.realname-guard-message { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: var(--background-color, #ffffff); color: var(--text-color, #17191c); font: 14px/1.7 Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; text-align: center; }
+.realname-guard-message h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.5px; }
+.realname-guard-message p { max-width: 400px; margin: 0 0 8px; color: var(--secondary-text-color, #63676e); font-size: 13px; }
+.realname-guard-message a { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; width: min(100%, 320px); padding: 9px 18px; border: 1px solid var(--border-color, #eceef0); border-radius: 999px; color: inherit; background: var(--card-background, #ffffff); text-decoration: none; font-size: 12px; }
+.realname-guard-message a:first-of-type { background: var(--text-color, #17191c); color: var(--card-background, #ffffff); border-color: var(--text-color, #17191c); }
+.realname-guard-message a:focus-visible { outline: 2px solid #2497b5; outline-offset: 4px; }
+body.dark-theme .realname-guard-message { background: var(--background-color, #121416); color: var(--text-color, #f0f1f3); }
+body.dark-theme .realname-guard-message p { color: var(--secondary-text-color, #9ca1a8); }
+body.dark-theme .realname-guard-message a { border-color: var(--border-color, #2c3035); background: var(--card-background, #191c1f); }
+body.dark-theme .realname-guard-message a:first-of-type { background: var(--text-color, #f0f1f3); color: var(--card-background, #191c1f); }
+
+/* A persistent, non-blocking dashboard notice for users who are allowed to see the portal. */
+.realname-dashboard-notice {
+    position: fixed;
+    right: max(18px, env(safe-area-inset-right, 0px));
+    bottom: max(18px, env(safe-area-inset-bottom, 0px));
+    z-index: 2147482000;
+    width: min(380px, calc(100vw - 36px));
+    padding: 20px;
+    border: 1px solid var(--border-color, #eceef0);
+    border-radius: 20px;
+    background: var(--card-background, #ffffff);
+    color: var(--text-color, #17191c);
+    box-shadow: 0 18px 55px var(--shadow-color, rgba(0, 0, 0, .12));
+    font: 13px/1.7 Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    text-align: left;
+}
+.realname-dashboard-eyebrow { margin: 0 0 8px; color: var(--secondary-text-color, #85888e); font-size: 10px; font-weight: 600; letter-spacing: .12em; }
+.realname-dashboard-notice h2 { margin: 0; font-size: 18px; line-height: 1.45; font-weight: 650; letter-spacing: -.5px; }
+.realname-dashboard-copy { margin: 7px 0 16px; color: var(--secondary-text-color, #85888e); font-size: 12px; line-height: 1.8; }
+.realname-dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.realname-dashboard-action { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 16px; border: 1px solid var(--border-color, #eceef0); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12px; text-decoration: none; cursor: pointer; }
+.realname-dashboard-primary { border-color: var(--text-color, #17191c); background: var(--text-color, #17191c); color: var(--card-background, #ffffff); }
+.realname-dashboard-exit { color: var(--secondary-text-color, #85888e); }
+.realname-dashboard-action:hover { border-color: var(--theme-color, #17191c); }
+.realname-dashboard-action:focus-visible { outline: 2px solid #2497b5; outline-offset: 3px; }
+body.dark-theme .realname-dashboard-notice { border-color: var(--border-color, #2c3035); background: var(--card-background, #191c1f); color: var(--text-color, #f0f1f3); }
+@media (max-width: 760px) {
+    .realname-dashboard-notice { right: 12px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); left: 12px; width: auto; padding: 18px; border-radius: 18px; }
 }

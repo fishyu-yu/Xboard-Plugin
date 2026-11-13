@@ -190,6 +190,18 @@ namespace {
     {
         if (!$condition) abort($code, $message, $headers);
     }
+    function realnameMigrate(): void
+    {
+        static $done = false;
+        if ($done) return;
+        $files = glob(dirname(__DIR__, 2) . '/RealNameVerify/database/migrations/*.php') ?: [];
+        sort($files, SORT_STRING);
+        foreach ($files as $file) {
+            $migration = require $file;
+            if (is_object($migration) && method_exists($migration, 'up')) $migration->up();
+        }
+        $done = true;
+    }
     function fixtureEnableRealname(?\App\Services\Plugin\AbstractPlugin $plugin): void
     {
         \App\Models\Plugin::updateOrCreate(['code' => 'real_name_verify'], [

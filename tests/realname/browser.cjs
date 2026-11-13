@@ -45,7 +45,7 @@ async function login(page, scenario, options = '') {
         const firstRead = apiRequests.find(request => request.url().endsWith('/status'));
         equal(firstRead.headers().authorization, 'Bearer realname-preview-panel-token', 'Whale Authorization is preserved exactly');
         okay(!firstRead.url().includes('panel-token'), 'credential never enters API URL');
-        equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(250, 249, 245)', 'light page uses established warm-paper background');
+        equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(255, 255, 255)', 'Whale portal light background');
         await page.screenshot({ path: path.join(output, 'realname-unverified-desktop.png'), fullPage: true });
         await page.locator('#verification-consent').check();
         equal(await page.locator('#primary-action').isEnabled(), true, 'explicit consent enables creation');
@@ -64,8 +64,8 @@ async function login(page, scenario, options = '') {
         await page.locator('#refresh-action').click();
         await page.getByRole('heading', { name: '实名认证已完成', exact: true }).waitFor();
         equal(await page.locator('#state-badge').textContent(), '已完成', 'server-side refresh moves to confirmed approval');
-        await page.waitForFunction(() => getComputedStyle(document.querySelector('#state-badge')).color === 'rgb(8, 118, 83)');
-        equal(await page.locator('#state-badge').evaluate(element => getComputedStyle(element).color), 'rgb(8, 118, 83)', 'green is reserved for approved state');
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('#state-badge')).color === 'rgb(70, 114, 87)');
+        equal(await page.locator('#state-badge').evaluate(element => getComputedStyle(element).color), 'rgb(70, 114, 87)', 'Whale success badge keeps its quiet accessible green');
         equal(await page.locator('#primary-label').textContent(), '前往用户中心', 'confirmed users can return to the panel');
         await page.screenshot({ path: path.join(output, 'realname-approved-desktop.png'), fullPage: true });
 
@@ -95,7 +95,8 @@ async function login(page, scenario, options = '') {
         equal(await page.locator('#primary-action').evaluate(element => element.getBoundingClientRect().height >= 44), true, 'mobile action retains accessible target size');
         await page.screenshot({ path: path.join(output, 'realname-unverified-mobile.png'), fullPage: true });
         await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-        equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(21, 20, 18)', 'dark mode follows system preference without reload');
+        await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+        equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(18, 20, 22)', 'Whale dark palette follows system preference without reload');
         equal(await page.locator('#primary-action').evaluate(element => getComputedStyle(element).transitionDuration), '0s', 'reduced-motion disables transitions');
         await page.screenshot({ path: path.join(output, 'realname-unverified-dark.png'), fullPage: true });
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
@@ -108,7 +109,7 @@ async function login(page, scenario, options = '') {
         await login(page, 'error');
         const postBefore = apiRequests.filter(request => request.method() === 'POST').length;
         await page.locator('#refresh-action').click();
-        await page.getByRole('heading', { name: '暂时无法读取认证状态', exact: true }).waitFor();
+        await page.getByRole('heading', { name: '暂时无法刷新认证结果', exact: true }).waitFor();
         okay((await page.locator('#notice-message').textContent()).includes('暂时不可用'), 'provider failures use safe actionable text');
         equal(apiRequests.filter(request => request.method() === 'POST').length, postBefore + 1, 'failed refresh is not automatically retried');
 
@@ -116,10 +117,15 @@ async function login(page, scenario, options = '') {
         await page.evaluate(() => localStorage.setItem('appearance-preference', 'dark'));
         await page.locator('#switch-account').click();
         await page.waitForURL(base + '/#/login');
-        equal(await page.evaluate(() => localStorage.getItem('auth_data')), null, 'explicit switch clears current authentication');
-        equal(await page.evaluate(() => localStorage.getItem('appearance-preference')), 'dark', 'switch preserves unrelated preferences');
+        equal(new URL(page.url()).searchParams.get('logout'), null, 'logout query is consumed after the theme receives it');
+        equal(await page.evaluate(() => localStorage.getItem('auth_data')), null, 'explicit logout clears current authentication');
+        equal(await page.evaluate(() => localStorage.getItem('appearance-preference')), 'dark', 'logout preserves unrelated preferences');
 
         await page.goto(base + '/demo/login?state=unverified&target=theme');
+        await page.waitForURL(base + '/#/dashboard');
+        await page.locator('.realname-dashboard-notice').waitFor();
+        equal(await page.locator('.realname-dashboard-notice').isVisible(), true, 'unverified soft mode keeps dashboard visible with a real-name notice');
+        await page.goto(base + '/demo/login?state=unverified&target=theme&soft=0');
         await page.waitForURL(base + '/real-name-verify');
         await page.getByRole('heading', { name: '完成实名认证，继续使用', exact: true }).waitFor();
         checks++;
@@ -139,7 +145,7 @@ async function login(page, scenario, options = '') {
         await unsafePage.goto(base + '/real-name-verify');
         await unsafePage.locator('#verification-consent').check();
         await unsafePage.locator('#primary-action').click();
-        await unsafePage.getByRole('heading', { name: '暂时无法读取认证状态', exact: true }).waitFor();
+        await unsafePage.getByRole('heading', { name: '暂时无法新建认证会话', exact: true }).waitFor();
         equal(unsafePage.url(), base + '/real-name-verify', 'untrusted provider URL is not navigated');
         okay((await unsafePage.locator('#notice-message').textContent()).includes('安全检查'), 'unsafe URL failure gives a recoverable state');
         await unsafe.close();
@@ -225,6 +231,9 @@ async function login(page, scenario, options = '') {
         await polling.close();
 
         checks += await require('./browser_regressions.cjs')(browser);
+        checks += await require('./browser_diagnostics.cjs')(browser, base);
+        checks += await require('./browser_whale_ui.cjs')(browser, base);
+        checks += await require('./browser_onboarding.cjs')(browser, base);
         console.log(`${checks} browser checks passed. Screenshots: tests/output/realname-*.png`);
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
