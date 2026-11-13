@@ -3,7 +3,7 @@
 版本以每个插件的 `config.json` 为准，分别采用 SemVer 和 `<插件目录>/v<版本>` 标签。
 本记录不把本地模拟测试等同于生产验收，也不追溯撤销旧版本已合法授予的许可。
 
-## 2026-11-14 — RealNameVerify 1.0.5（本地待发布）
+## 2026-11-14 — RealNameVerify 1.0.5
 
 - 修复 Xboard 后台管理页调用 `api/v2/{secure_path}/plugin/real-name-verify/*` 时出现 `The route ... could not be found`：管理路由改由插件路由文件以 `api/v2/{realNameSecurePath}` 动态段注册，不再依赖插件启动阶段读取 `admin_setting('secure_path')`；单段与多段管理员路径均可命中，`AdminAuth` 继续校验 Sanctum 管理员身份。
 - 仪表盘用户菜单新增「实名认证」入口：未认证/审核中/过期等状态显示徽标并链接认证页，已认证账户显示「已认证」；切换账户或退出时同步更新。

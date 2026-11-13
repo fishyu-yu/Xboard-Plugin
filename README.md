@@ -36,7 +36,7 @@ RealNameVerify 1.0.5 修复后台管理 API 在动态 `secure_path` 下的 404�
 | `RenewalBilling-1.0.1.zip` | `RenewalBilling-1.0.1.zip.sha256` |
 | `RealNameVerify-1.0.5.zip` | `RealNameVerify-1.0.5.zip.sha256` |
 
-RealNameVerify 1.0.5 修复后台管理 API 的动态 `secure_path` 路由并增加仪表盘实名状态入口；1.0.4 的仪表盘软引导、认证用户与运行状态管理（含一条只加列迁移）及加密身份快照继续保留。可先按本地打包说明构建 `dist/RealNameVerify-1.0.5.zip`；该版本的发布资产以最新插件合集 Release 为准。1.0.2/1.0.3 的能力保留，已发布的安装包与标签不覆盖。
+RealNameVerify 1.0.5 修复后台管理 API 的动态 `secure_path` 路由并增加仪表盘实名状态入口；1.0.4 的仪表盘软引导、认证用户与运行状态管理（含一条只加列迁移）及加密身份快照继续保留。可从本仓库最新插件合集 Release 下载当前安装包；1.0.2/1.0.3 的能力保留，已发布的安装包与标签不覆盖。
 
 **上传的是这些单插件安装包，不是 GitHub 自动提供的 `Source code (zip)` / `Source code (tar.gz)`。** 自动源码归档包含整个开发仓库，不是 Xboard 后台可直接安装的插件包。
 
