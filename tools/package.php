@@ -74,7 +74,7 @@ $requiredFiles = match ($plugin) {
         'resources/assets/appearance.js', 'resources/assets/whale-logo.svg', 'ThirdParty/WhaleTheme/LICENSE',
         'database/migrations/2026_11_13_000001_create_real_name_verifications.php',
         'database/migrations/2026_11_14_000001_add_admin_fields_to_real_name_verifications.php',
-        'Controllers/AdminController.php', 'Middleware/AdminAuth.php', 'Support/AdminRoute.php',
+        'Controllers/AdminController.php', 'Middleware/AdminAuth.php',
         'Support/IdentityVault.php', 'routes/admin.php',
         'ThirdParty/Didit/Webhooks/Webhook.php', 'ThirdParty/Didit/Webhooks/CanonicalJson.php',
         'ThirdParty/Didit/LICENSE', 'THIRD_PARTY_NOTICES.md',

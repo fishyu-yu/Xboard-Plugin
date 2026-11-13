@@ -21,6 +21,12 @@ function pageHtml(allowDashboard) {
         + '<script>' + authSource + '</script>'
         + '<script data-realname-guard' + bindings + '>' + guardSource + '</script>'
         + '</head><body><h1 id="dashboard-shell">Dashboard fixture</h1>'
+        + '<header class="portal-header"><div class="portal-navigation"><nav class="portal-menu">'
+        + '<span class="portal-menu-label">你的工作空间</span>'
+        + '<a href="#/dashboard"><span>仪表盘</span></a>'
+        + '<a href="#/profile" id="fixture-profile"><span>账户设置</span></a>'
+        + '<div class="portal-menu-preferences"></div>'
+        + '<button class="portal-logout">退出登录</button></nav></div></header>'
         + '<div class="whale-error" id="generic-error"><span>' + genericError + '</span></div>'
         + '<div class="whale-error" id="custom-error"><span>自定义错误，不要改写。</span></div>'
         + '</body></html>';
@@ -63,6 +69,27 @@ module.exports = async function onboarding(browser, base) {
     const check = (actual, expected, message) => { assert.equal(actual, expected, message); checks++; };
     const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
+    // A verified account sees a non-blocking "已认证" badge in the same menu entry.
+    const verifiedMenu = await fixture(browser, origin, { status: { data: { required: true, verified: true, state: 'approved' } } });
+    try {
+        await seed(verifiedMenu.context);
+        const page = await verifiedMenu.context.newPage();
+        await page.goto(origin + '/#/dashboard');
+        await page.waitForFunction(() => document.querySelector('[data-realname-menu] .realname-menu-badge')?.textContent === '已认证');
+        check(await page.locator('[data-realname-menu] .realname-menu-badge').textContent(), '已认证', 'verified account shows an approved menu badge');
+        check(await page.locator('.realname-dashboard-notice').count(), 0, 'verified account receives no dashboard notice');
+    } finally { await verifiedMenu.context.close(); }
+
+    // Without a panel credential no menu entry is injected.
+    const anonymousMenu = await fixture(browser, origin);
+    try {
+        const page = await anonymousMenu.context.newPage();
+        await page.goto(origin + '/#/dashboard');
+        await page.waitForTimeout(300);
+        check(await anonymousMenu.hits.status, 0, 'anonymous menu fixture makes no status request');
+        check(await page.locator('[data-realname-menu]').count(), 0, 'anonymous account receives no real-name menu entry');
+    } finally { await anonymousMenu.context.close(); }
+
     // Soft mode: unverified accounts stay on the dashboard behind a notice, with no sensitive status fields in the copy.
     const soft = await fixture(browser, origin, {
         status: { data: { required: true, verified: false, state: 'pending', email: 'private@example.test', provider_status: 'provider-secret-ref', verification_url: 'https://verify.didit.me/secret-reference' } },
@@ -88,6 +115,12 @@ module.exports = async function onboarding(browser, base) {
             check(notice.includes(secret), false, `notice does not render ${JSON.stringify(secret)}`);
         }
         check(await page.evaluate(value => document.body.textContent.includes(value), token), false, 'privileged token never reaches rendered text');
+
+        // The account menu gains a real-name entry with the live status; unverified accounts link to KYC.
+        await page.waitForFunction(() => document.querySelector('[data-realname-menu] .realname-menu-badge')?.textContent === '认证中');
+        check(await page.locator('#fixture-profile + [data-realname-menu]').count(), 1, 'real-name menu entry follows the account-settings link');
+        check((await page.locator('[data-realname-menu]').getAttribute('href')).endsWith('/real-name-verify'), true, 'unverified menu entry links to the verification page');
+        check(await page.locator('[data-realname-menu] .realname-menu-badge').textContent(), '认证中', 'pending status is shown in the menu badge');
 
         // Only an actual REALNAME_REQUIRED response may correct a new dashboard error. The
         // error that existed before the KYC response must retain its original cause.

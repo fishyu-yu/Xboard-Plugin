@@ -1,6 +1,13 @@
-# Didit 实名认证 v1.0.4
+# Didit 实名认证 v1.0.5
 
 Xboard 独立功能插件。未完成身份认证的账户不能下单、结算、兑换礼品卡、读取订阅或使用其他用户功能；用户中心会引导到独立认证页面。通过 Didit 的证件核验、活体检测和人证比对后恢复使用。
+
+## 1.0.5 管理路由修复与仪表盘实名入口
+
+- 修复后台管理页报错 `The route api/v2/{secure_path}/plugin/real-name-verify/... could not be found`：管理 API 不再依赖插件启动时读取 `admin_setting('secure_path')`，而是随插件路由文件一起，以 `api/v2/{securePath}/plugin/real-name-verify/*` 动态段匹配；单段和多段管理员路径都可用，仍由 `AdminAuth` 校验 Sanctum 管理员身份。
+- 仪表盘用户菜单新增「实名认证」入口：未认证、审核中、已过期等状态显示对应徽标并链接到认证页面；已认证账户在同一位置显示「已认证」。状态由现有 `status` 轮询更新，切换账户或退出时同步移除。
+- 1.0.5 **无新迁移**。从 1.0.4 直接上传 ZIP 升级，并按要求重载 PHP / PHP-FPM / Octane / 队列 worker、清理 OPcache。若升级后管理接口仍 404，请确认插件处于启用状态、worker 已加载新代码，且未使用会排除运行时插件路由的路由缓存配置。
+- 后台管理功能、身份快照、人工状态和 1.0.4 的迁移说明见下节；从 1.0.3 升级仍需执行 1.0.4 的只加列迁移。
 
 ## 1.0.4 仪表盘软引导与退出登录
 
@@ -16,7 +23,7 @@ Xboard 独立功能插件。未完成身份认证的账户不能下单、结算�
 - 不新开独立后台：在现有「插件管理 → Didit 实名认证」导航内增加两个页面，使用 Xboard 自带的 `admin_menus` / `admin_crud` 渲染。
 - **认证用户**：分页、邮箱/用户 ID 搜索与排序；显示 Didit decision 中的姓名、身份编码、证件类型/签发国、出生日期和本地放行状态。可对单个账户执行「人工通过」「撤销认证」「恢复自动判定」「重置会话并要求重新认证」。
 - **运行状态**：API Key / Workflow / Webhook Secret / 用户中心地址是否就绪、当前记录与同步队列数量、最近确认时间；可调整页面引导、仪表盘放行、每日创建次数、Sandbox 放行，并可「保存时排入一次同步」。
-- 管理接口挂在 Xboard 管理员路径 `api/v2/{secure_path}/plugin/real-name-verify/*`，使用核心 Sanctum + `is_admin` 校验；匿名或普通用户 token 一律 403。响应 `no-store`，不返回 API Key、Webhook Secret、会话 URL 或 `vendor_data`。
+- 管理接口挂在 Xboard 管理员路径 `api/v2/{secure_path}/plugin/real-name-verify/*`（1.0.5 起按动态段匹配，不再依赖启动时读取 `secure_path`），使用核心 Sanctum + `is_admin` 校验；匿名或普通用户 token 一律 403。响应 `no-store`，不返回 API Key、Webhook Secret、会话 URL 或 `vendor_data`。
 - 人工通过/撤销只写 `manual_status`，**不改写 Didit 原始 `status` / `verified_at`**。人工通过不随 24 小时确认窗口过期；人工撤销优先于任何 Didit Approved；「恢复自动判定」清除人工覆盖。重置会清除会话关联与加密身份快照，保留人工状态和当日次数。存在人工状态时用户不能新建认证会话，需要重新走 Didit 流程时请先「恢复自动判定」再「重置」。
 - 所有人工操作必须填写原因（2–190 字），记录 `manual_by` / `manual_at` / `manual_reason` 与 `last_admin_*`，并写站点日志；日志不记录原因内容、邮箱或身份字段。
 - 后台菜单需要包含 `admin_menus` / `admin_crud` 插件运行时的新版 Xboard（2026-11-13 `d826a3b` 起）。旧版会忽略这些声明，插件主体、认证页与服务端门禁不受影响。
@@ -75,9 +82,9 @@ Xboard 独立功能插件。未完成身份认证的账户不能下单、结算�
 ## 安装
 
 1. 先确认节点使用 HTTP 同步。如曾启用 WebSocket，停止旧 daemon，并关闭 Supervisor / systemd / Docker 重启策略的自动拉起，再执行后续步骤。
-2. 将 `dist/RealNameVerify-1.0.4.zip` 上传到 Xboard 管理后台的插件管理页面。
+2. 将 `dist/RealNameVerify-1.0.5.zip` 上传到 Xboard 管理后台的插件管理页面。
 3. 安装「Didit 实名认证」，**先填写下节配置，再启用**。
-4. 安装时 Xboard 自动运行插件迁移，创建 `real_name_verifications` 表，并执行 1.0.4 的只加列迁移（身份快照与人工状态列）；不修改核心用户表。
+4. 安装时 Xboard 自动运行插件迁移，创建 `real_name_verifications` 表，并执行 1.0.4 引入的只加列迁移（身份快照与人工状态列）；1.0.5 不新增迁移。不修改核心用户表。
 5. 按站点现有方式重载 PHP / Octane / 队列工作进程，并清除用户中心 HTML 的 CDN / 反向代理缓存。旧 worker 若从未加载插件，不能靠运行时配置刷新补上门禁。
 6. 确认 Xboard 原有的每分钟调度正常运行。Webhook 的待同步状态由调度或用户点击「刷新认证状态」拉取确认。
 

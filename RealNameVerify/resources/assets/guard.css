@@ -40,3 +40,37 @@ body.dark-theme .realname-dashboard-notice { border-color: var(--border-color, #
 @media (max-width: 760px) {
     .realname-dashboard-notice { right: 12px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); left: 12px; width: auto; padding: 18px; border-radius: 18px; }
 }
+
+/* Dashboard navigation entry injected beside the theme's account link. */
+.realname-menu-item { position: relative; }
+.realname-menu-badge {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.7;
+    white-space: nowrap;
+    background: rgba(var(--theme-color-rgb, 36, 151, 181), .10);
+    color: var(--text-color, inherit);
+}
+.realname-menu-badge[data-state="verified"] { background: #e8f5ec; color: #2f6b46; }
+.realname-menu-badge[data-state="pending"],
+.realname-menu-badge[data-state="review"] { background: #fff4e5; color: #9a5b12; }
+.realname-menu-badge[data-state="declined"],
+.realname-menu-badge[data-state="expired"],
+.realname-menu-badge[data-state="abandoned"],
+.realname-menu-badge[data-state="error"],
+.realname-menu-badge[data-state="unknown"] { background: #fdeceb; color: #9b2c2c; }
+body.dark-theme .realname-menu-badge { background: rgba(var(--theme-color-rgb, 36, 151, 181), .18); color: var(--text-color, #f0f1f3); }
+body.dark-theme .realname-menu-badge[data-state="verified"] { background: rgba(74, 222, 128, .16); color: #4ade80; }
+body.dark-theme .realname-menu-badge[data-state="pending"],
+body.dark-theme .realname-menu-badge[data-state="review"] { background: rgba(251, 191, 36, .14); color: #fbbf24; }
+body.dark-theme .realname-menu-badge[data-state="declined"],
+body.dark-theme .realname-menu-badge[data-state="expired"],
+body.dark-theme .realname-menu-badge[data-state="abandoned"],
+body.dark-theme .realname-menu-badge[data-state="error"],
+body.dark-theme .realname-menu-badge[data-state="unknown"] { background: rgba(248, 113, 113, .14); color: #f87171; }
+

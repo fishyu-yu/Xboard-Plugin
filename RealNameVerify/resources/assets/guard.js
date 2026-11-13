@@ -41,6 +41,9 @@
     let preKycErrors = new WeakSet();
     let errorObserver = null;
     let logoutConsumed = false;
+    let menuStatus = null;
+    let menuObserver = null;
+    let menuFrame = 0;
     // The guard's status reads are local-only. Do not hammer the 60/min endpoint from every tab.
     const pollInterval = 5000;
     const originalFetch = typeof window.fetch === 'function' ? window.fetch.bind(window) : null;
@@ -113,10 +116,95 @@
         lastStatus = null;
         clearNotice();
     }
+    function menuCopy(status) {
+        if (!status) return null;
+        if (status.verified) return { badge: '已认证', state: 'verified', aria: '实名认证，已认证' };
+        const state = status.state || 'unverified';
+        const labels = {
+            pending: '认证中', review: '审核中', declined: '未通过',
+            expired: '已过期', abandoned: '已过期', error: '状态异常', unknown: '状态未知',
+        };
+        const badge = labels[state] || '未认证';
+        return { badge, state, aria: '实名认证，' + badge + '，前往认证' };
+    }
+    function menuIcon() {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('width', '18');
+        svg.setAttribute('height', '18');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+        const shield = document.createElementNS(ns, 'path');
+        shield.setAttribute('d', 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z');
+        const check = document.createElementNS(ns, 'path');
+        check.setAttribute('d', 'm9 12 2 2 4-4');
+        svg.append(shield, check);
+        return svg;
+    }
+    function removeMenu() {
+        for (const item of document.querySelectorAll('[data-realname-menu]')) item.remove();
+    }
+    function renderMenu() {
+        if (stopped || isLogoutRequest()) { removeMenu(); return; }
+        const menu = document.querySelector('.portal-menu');
+        if (!menu) return;
+        const copy = menuCopy(menuStatus);
+        const existing = menu.querySelector('[data-realname-menu]');
+        if (!copy) { if (existing) existing.remove(); return; }
+        const signature = copy.state + '|' + copy.badge;
+        if (existing && existing.dataset.realnameSignature === signature) return;
+        const item = existing || document.createElement('a');
+        if (!existing) {
+            item.dataset.realnameMenu = '1';
+            item.className = 'realname-menu-item';
+            const profile = menu.querySelector('a[href$="/profile"]');
+            const preferences = menu.querySelector('.portal-menu-preferences');
+            const logoutButton = menu.querySelector('.portal-logout');
+            if (profile && profile.parentNode === menu) profile.insertAdjacentElement('afterend', item);
+            else menu.insertBefore(item, preferences || logoutButton || null);
+        }
+        item.dataset.realnameSignature = signature;
+        item.href = verifyUrl;
+        item.setAttribute('aria-label', copy.aria);
+        item.title = copy.aria;
+        while (item.firstChild) item.removeChild(item.firstChild);
+        const label = document.createElement('span');
+        label.textContent = '实名认证';
+        const badge = document.createElement('span');
+        badge.className = 'realname-menu-badge';
+        badge.dataset.state = copy.state;
+        badge.textContent = copy.badge;
+        item.append(menuIcon(), label, badge);
+    }
+    function scheduleMenu() {
+        if (menuFrame || stopped) return;
+        menuFrame = window.requestAnimationFrame(() => {
+            menuFrame = 0;
+            renderMenu();
+        });
+    }
+    function setMenuStatus(status) {
+        menuStatus = status && typeof status === 'object' ? status : null;
+        scheduleMenu();
+    }
+    function startMenuObserver() {
+        if (menuObserver) return;
+        whenBody(() => {
+            menuObserver = new MutationObserver(scheduleMenu);
+            menuObserver.observe(document.body, { childList: true, subtree: true });
+            scheduleMenu();
+        });
+    }
     function logout() {
         stopped = true;
         if (timer) { window.clearInterval(timer); timer = null; }
         clearNotice();
+        removeMenu();
         try { auth.clear(clearKeys); } catch (_) { /* The theme logout query still clears its own keys. */ }
         revealTheme();
         try { window.location.assign(logoutUrl); } catch (_) { window.location.href = logoutUrl; }
@@ -232,6 +320,7 @@
             currentToken = token; verifiedToken = null; checkedAt = 0; generation++;
             pending = null;
             clearKycState();
+            setMenuStatus(null);
         }
         return token;
     }
@@ -284,7 +373,7 @@
         if (stopped) return;
         if (handleLogoutRequest()) return;
         const token = observeToken();
-        if (!token) { revealTheme(); clearNotice(); return; }
+        if (!token) { revealTheme(); clearNotice(); setMenuStatus(null); return; }
         if (!force && token === verifiedToken && Date.now() - checkedAt < 15000) { revealTheme(); return; }
         if (isOAuthCallback()) { revealTheme(); return; }
         // A recurring local status read must not blank a dashboard already showing a soft notice.
@@ -302,12 +391,13 @@
                 if (snapshot !== generation || tokenNow() !== token) return;
                 if (handleLogoutRequest()) return;
                 if (isOAuthCallback()) { revealTheme(); return; }
-                if (response.status === 404) { stopped = true; revealTheme(); clearNotice(); return; }
+                if (response.status === 404) { stopped = true; revealTheme(); clearNotice(); removeMenu(); return; }
                 if (response.status === 401 || response.status === 403) {
                     // Authentication failure belongs to the theme; never clear someone else's login.
-                    revealTheme(); return;
+                    revealTheme(); setMenuStatus({ verified: false, state: 'unknown' }); return;
                 }
                 if (!response.ok) {
+                    setMenuStatus({ verified: false, state: 'unknown' });
                     if (wantsDashboard()) {
                         revealTheme();
                         if (!notice || notice.dataset.kind !== 'required') showNotice('unknown');
@@ -319,6 +409,7 @@
                 if (handleLogoutRequest()) return;
                 const data = payload && payload.data;
                 if (!data || typeof data.verified !== 'boolean' || typeof data.required !== 'boolean') {
+                    setMenuStatus({ verified: false, state: 'unknown' });
                     if (wantsDashboard()) {
                         revealTheme();
                         if (!notice || notice.dataset.kind !== 'required') showNotice('unknown');
@@ -327,17 +418,21 @@
                 }
                 if (data.verified || data.required === false) {
                     verifiedToken = token; checkedAt = Date.now();
+                    setMenuStatus(data.verified ? { verified: true, state: 'verified' } : null);
                     clearKycState();
                     revealTheme();
                 } else if (wantsDashboard()) {
                     lastStatus = data;
+                    setMenuStatus({ verified: false, state: data.state || 'unverified' });
                     revealTheme();
                     showNotice('required', data);
                 } else {
+                    setMenuStatus({ verified: false, state: data.state || 'unverified' });
                     goToVerify();
                 }
             } catch (_) {
                 if (snapshot === generation && tokenNow() === token) {
+                    setMenuStatus({ verified: false, state: 'unknown' });
                     if (wantsDashboard()) {
                         revealTheme();
                         if (!notice || notice.dataset.kind !== 'required') showNotice('unknown');
@@ -437,4 +532,5 @@
         handleLogoutRequest();
         revealTheme();
     }
+    startMenuObserver();
 }(window, document));

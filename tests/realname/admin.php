@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Plugin\RealNameVerify\Plugin;
-use Plugin\RealNameVerify\Support\AdminRoute;
 use Plugin\RealNameVerify\Support\IdentityVault;
 use Plugin\RealNameVerify\Support\Runtime;
 use Plugin\RealNameVerify\Support\Verification;
@@ -77,12 +76,14 @@ fixtureEnableRealname($plugin);
 $router = app('router');
 $router->middlewareGroup('api', []);
 $router->aliasMiddleware('throttle', AdminFixtureThrottle::class);
+$router->middleware('api')->group(dirname(__DIR__, 2) . '/RealNameVerify/routes/api.php');
+$router->getRoutes()->refreshNameLookups();
 $plugin->boot();
-$plugin->boot(); // Route registration must stay idempotent.
+$plugin->boot(); // Boot must stay idempotent; admin routes are registered by the loaded route file.
 
 function adminDispatch(string $path, string $method = 'GET', ?User $user = null, array $data = [])
 {
-    return app('router')->dispatch(realnameRequest('/' . AdminRoute::prefix() . $path, $method, $data, $user));
+    return app('router')->dispatch(realnameRequest('/api/v2/fishyusty' . $path, $method, $data, $user));
 }
 
 $admin = User::create(['id' => 10, 'email' => 'admin@example.test', 'is_admin' => true]);
@@ -242,10 +243,18 @@ foreach ($config['admin_menus'] as $menu) {
 adminCheck($config['admin_crud']['users']['api']['list'] === '/plugin/real-name-verify/users/fetch'
     && $config['admin_crud']['runtime']['api']['save'] === '/plugin/real-name-verify/runtime/save', 'CRUD paths match the plugin endpoints');
 $route = $router->getRoutes()->getByName('real_name_verify.admin.users');
-adminCheck($route !== null && $route->uri() === AdminRoute::prefix() . '/plugin/real-name-verify/users/fetch', 'admin route uses the core admin prefix');
+adminCheck($route !== null && $route->uri() === 'api/v2/{realNameSecurePath}/plugin/real-name-verify/users/fetch', 'admin route matches the dynamic secure path segment');
 $route = $router->getRoutes()->getByName('real_name_verify.admin.runtime.save');
 adminCheck($route !== null && in_array('POST', $route->methods(), true), 'runtime save route is registered');
-adminCheck(count(array_keys($router->getRoutes()->getRoutes(), $route, true)) === 1, 'repeated boot does not duplicate admin routes');
+adminCheck(count(array_keys($router->getRoutes()->getRoutes(), $route, true)) === 1, 'admin routes are not duplicated');
+$multiSegment = app('router')->dispatch(realnameRequest('/api/v2/team/admin/plugin/real-name-verify/runtime/fetch', 'GET', [], $admin));
+adminCheck($multiSegment->getStatusCode() === 200, 'multi-segment secure path reaches the admin API');
+try {
+    app('router')->dispatch(realnameRequest('/api/v2/fishyusty/plugin/real-name-verify/users/other', 'GET', [], $admin));
+    adminCheck(false, 'unknown admin suffix is not captured by the wildcard');
+} catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+    adminCheck(true, 'unknown admin suffix is not captured by the wildcard');
+}
 
 // Disabling the plugin invalidates retained admin routes immediately.
 fixtureEnableRealname(null);

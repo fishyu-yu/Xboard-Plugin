@@ -68,7 +68,6 @@
     "Plugin.php",
     "Providers/PluginServiceProvider.php",
     "README.md",
-    "Support/AdminRoute.php",
     "Support/AttachClientGate.php",
     "Support/DiditClient.php",
     "Support/DiditWebhook.php",

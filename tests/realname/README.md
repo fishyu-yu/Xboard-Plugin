@@ -60,6 +60,7 @@ Windows 当前工作区可用便携 PHP；例如：
 
 覆盖内容：
 
+- 1.0.5 管理路由与仪表盘入口：管理 API 在任意 `secure_path`（含多段路径）下命中、未命中后缀不被通配捕获、管理员权限不变；仪表盘菜单注入实名入口、未认证/已认证徽标、匿名不注入、切换账户同步。
 - 1.0.4 仪表盘软引导与退出：仪表盘内实名提示、退出登录目标、仅实际 `REALNAME_REQUIRED` 才替换错误文案、软/强制模式开关、服务端数据门禁不变。
 - 1.0.4 认证用户与运行状态管理：身份快照加密存储与解密容错、管理员/普通用户/匿名权限、分页搜索排序、输入校验、人工通过/撤销/恢复/重置对门禁与用户状态的影响、Sandbox 放行开关、运行配置保存不覆盖密钥、同步排队、禁用插件后管理接口失效、`admin_menus`/`admin_crud` 与已注册路由一致性。测试使用模型替身请求解析与真实 Illuminate Router，**不等于在真实 Xboard 管理员 SPA 中验证了 `secure_path`、Sanctum 登录态和浏览器渲染**。
 - 1.0.3 Whale UI（保留）：品牌 / Logo / 默认外观仅公开字段投影，安全 URL 与按来源收窄的图片 CSP、nonce 首屏外观脚本、无新增业务导航、输入与品牌转义。
@@ -131,4 +132,4 @@ BROWSER_CHANNEL=msedge npm run test:realname:browser
 php tools/package.php RealNameVerify
 ```
 
-输出 `dist/RealNameVerify-1.0.4.zip` 及 `.sha256`，检查包内必需文件。公开路由脚本由插件自身读取本地资源提供，不依赖升级时重新发布 public 目录文件。
+输出 `dist/RealNameVerify-1.0.5.zip` 及 `.sha256`，检查包内必需文件。公开路由脚本由插件自身读取本地资源提供，不依赖升级时重新发布 public 目录文件。

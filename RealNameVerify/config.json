@@ -1,7 +1,7 @@
 {
   "name": "Didit 实名认证",
   "code": "real_name_verify",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "type": "feature",
   "description": "Didit 实名认证；未认证不能购买或使用其他用户功能。支持仪表盘内实名提示与退出登录；v1 仅支持 HTTP 节点同步，启用前必须停用 ws-server；请先阅读安装说明。",
   "author": "Xboard Plugin",
