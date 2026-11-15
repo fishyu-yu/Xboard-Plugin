@@ -27,17 +27,19 @@ final class Verification
     /** GET is deliberately local-only, including when a prior approval is stale. */
     public function status(User $user): array
     {
-        $this->settings->requireCredentials();
-        return $this->publicStatus($this->record((int) $user->getKey()));
+        $row = $this->record((int) $user->getKey());
+        if (self::requiresVerification($row)) $this->settings->requireCredentials();
+        return $this->publicStatus($row);
     }
 
     public function start(User $user, bool $consent): array
     {
-        $this->settings->requireCredentials();
         $userId = (int) $user->getKey();
         $result = $this->withUserLock($userId, function () use ($userId, $consent): array|VerificationException {
             $now = time();
             $row = $this->record($userId);
+            if (!self::requiresVerification($row)) return $this->publicStatus($row);
+            $this->settings->requireCredentials();
             // An administrator override makes the provider flow irrelevant: approved accounts
             // need no new session, and revoked accounts must not be able to start one.
             if ($row !== null && in_array($row['manual_status'] ?? null, ['approved', 'revoked'], true)) {
@@ -113,11 +115,12 @@ final class Verification
 
     public function refresh(User $user, bool $force = false): array
     {
-        $this->settings->requireCredentials();
         $userId = (int) $user->getKey();
         $result = $this->withUserLock($userId, function () use ($userId, $force): array|VerificationException {
             $row = $this->record($userId);
-            if ($row === null || $row['session_id'] === null) {
+            if (!self::requiresVerification($row)) return $this->publicStatus($row);
+            $this->settings->requireCredentials();
+            if ($row['session_id'] === null) {
                 return $this->publicStatus($row);
             }
             if (!$this->workflowMatches($row)) {
@@ -146,11 +149,15 @@ final class Verification
         }
     }
 
-    /** Batch/local-only form of isVerified for node account exports; any failure denies all. */
-    public function approvedUserIds(array $ids): array
+    public static function requiresVerification(?array $row): bool
+    {
+        return (bool) ($row['verification_required'] ?? false);
+    }
+
+    /** Batch/local-only access gate for node exports. Storage failure denies the batch. */
+    public function allowedUserIds(array $ids): array
     {
         try {
-            $this->settings->requireCredentials();
             $valid = [];
             foreach ($ids as $id) {
                 if (!is_int($id) && !is_string($id)) {
@@ -161,30 +168,42 @@ final class Verification
                     $valid[$integer] = (int) $integer;
                 }
             }
-            $approved = [];
+            $allowed = [];
             $now = time();
-            // 900 stays below legacy SQLite's 999 bound variables as well as the 1,000 cap.
-            foreach (array_chunk(array_values($valid), 900) as $chunk) {
-                $rows = DB::table(self::TABLE)->whereIn('user_id', $chunk)->get([
-                    'user_id', 'status', 'session_id', 'vendor_data', 'workflow_id',
-                    'verified_at', 'last_checked_at', 'manual_status',
-                ]);
-                foreach ($rows as $row) {
-                    if ($this->freshApproval((array) $row, $now)) {
-                        $approved[] = (int) $row->user_id;
+            $configured = $this->settings->hasCredentials();
+            // Reserve one of the 900 bound parameters for the requirement condition.
+            foreach (array_chunk(array_values($valid), 899) as $chunk) {
+                $required = DB::table(self::TABLE)->useWritePdo()->whereIn('user_id', $chunk)
+                    ->where('verification_required', true)->get([
+                        'user_id', 'status', 'session_id', 'vendor_data', 'workflow_id',
+                        'verified_at', 'last_checked_at', 'manual_status',
+                    ])->keyBy('user_id');
+                foreach ($chunk as $userId) {
+                    $row = $required->get($userId);
+                    if ($row === null || ($configured && $this->freshApproval((array) $row, $now))) {
+                        $allowed[] = $userId;
                     }
                 }
             }
-            return $approved;
+            return $allowed;
         } catch (\Throwable) {
             return [];
         }
     }
 
-    public function assertVerified(User $user): void
+    public function allowsAccess(User $user): bool
     {
+        $row = $this->record((int) $user->getKey());
+        return !self::requiresVerification($row)
+            || ($this->settings->hasCredentials() && $this->freshApproval($row, time()));
+    }
+
+    public function assertAccess(User $user): void
+    {
+        $row = $this->record((int) $user->getKey());
+        if (!self::requiresVerification($row)) return;
         $this->settings->requireCredentials();
-        if (!$this->isVerified($user)) {
+        if (!$this->freshApproval($row, time())) {
             throw new VerificationException('请先完成实名认证并刷新认证结果后再继续操作。', 423, 'REALNAME_REQUIRED');
         }
     }
@@ -323,7 +342,8 @@ final class Verification
     private function record(int $userId): ?array
     {
         try {
-            $row = DB::table(self::TABLE)->where('user_id', $userId)->first();
+            $row = DB::table(self::TABLE)->useWritePdo()->where('user_id', $userId)
+                ->first([self::TABLE . '.*', self::TABLE . '.verification_required']);
             return $row === null ? null : (array) $row;
         } catch (\Throwable) {
             throw self::storageUnavailable();
@@ -434,10 +454,17 @@ final class Verification
     private function publicStatus(?array $row): array
     {
         $now = time();
+        $verified = $this->settings->hasCredentials() && $this->freshApproval($row, $now);
+        if (!self::requiresVerification($row)) {
+            return [
+                'required' => false, 'verified' => $verified, 'state' => $verified ? 'approved' : 'unverified',
+                'provider_status' => null, 'manual' => null, 'can_start' => false, 'can_resume' => false,
+                'verification_url' => null, 'attempts_remaining' => 0, 'retry_after' => null, 'message' => '',
+            ];
+        }
         $hasSession = $row !== null && $row['session_id'] !== null;
         $providerStatus = is_string($row['status'] ?? null) && VerificationStatus::known($row['status']) ? $row['status'] : null;
         $manual = in_array($row['manual_status'] ?? null, ['approved', 'revoked'], true) ? $row['manual_status'] : null;
-        $verified = $this->freshApproval($row, $now);
         $state = $hasSession ? ($providerStatus === null ? 'error' : VerificationStatus::publicState($providerStatus)) : 'unverified';
         $attempts = ($row['attempts_day'] ?? null) === gmdate('Y-m-d', $now) ? (int) $row['attempts'] : 0;
         $remaining = max(0, $this->settings->dailyLimit() - $attempts);
@@ -527,8 +554,8 @@ final class Verification
      */
     public function localState(?array $row): string
     {
-        if ($row === null) {
-            return 'unverified';
+        if (!self::requiresVerification($row)) {
+            return 'exempt';
         }
         $manual = $row['manual_status'] ?? null;
         if ($manual === 'revoked') {
@@ -586,7 +613,27 @@ final class Verification
         });
     }
 
-    /** Clear the session/identity so the account must run a new KYC; manual override is kept. */
+    /** Change the requirement without modifying prior sessions, decisions or attempt accounting. */
+    public function setRequired(int $userId, bool $required, string $reason): void
+    {
+        $reason = self::adminReason($reason);
+        if (mb_strlen($reason) < 2) {
+            throw new VerificationException('设置实名认证要求必须填写至少 2 个字符的原因。', 422, 'REALNAME_ADMIN_REASON_REQUIRED');
+        }
+        $this->withUserLock($userId, function () use ($userId, $required, $reason): void {
+            $row = $this->record($userId);
+            if ($row === null && !$required) return;
+            $row ??= $this->createRecord($userId, time());
+            $this->updateRecord($row, [
+                'verification_required' => $required,
+                'last_admin_action' => $required ? 'require' : 'exempt',
+                'last_admin_reason' => $reason,
+                'last_admin_at' => time(),
+            ]);
+        });
+    }
+
+    /** Clear the session/identity while keeping the current requirement and manual override. */
     public function adminReset(int $userId, string $reason, int $operatorId): void
     {
         $reason = self::adminReason($reason);

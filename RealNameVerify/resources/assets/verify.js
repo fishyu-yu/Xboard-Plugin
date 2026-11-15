@@ -259,7 +259,7 @@
 
     function statusView() {
         if (current.verified) return { badge: '已完成', title: '实名认证已完成', description: '当前账户已通过实名认证，可以前往用户中心继续使用。', success: true };
-        if (!current.required) return { badge: '无需认证', title: '当前账户无需认证', description: '本站当前未要求此账户进行实名认证。这不代表已通过 Didit 认证，可以直接前往用户中心。' };
+        if (!current.required) return { badge: '无需认证', title: '当前账户无需认证', description: '你可以直接前往用户中心使用账户服务。' };
         const copy = {
             unverified: { badge: '待认证', title: '完成实名认证，继续使用', description: '当前账户需要先完成实名认证，才能购买或使用其他账户功能。' },
             pending: { badge: '进行中', title: '认证尚未完成', description: '请继续在 Didit 完成证件与人脸验证。完成后返回此页刷新状态。' },
@@ -421,7 +421,7 @@
 
     function schedulePolling() {
         stopPolling();
-        if (disposed || leaving || busy || document.hidden || !authToken || screen !== 'status' || !current.required || current.verified) return;
+        if (disposed || leaving || busy || document.hidden || !authToken || screen !== 'status') return;
         // Poll only the local, read-only endpoint. Didit refresh is always a user action.
         pollTimer = window.setTimeout(function () { runRequest('poll'); }, pollInterval);
     }
@@ -602,6 +602,20 @@
             render();
         }
     }
+
+    const navigation = byId('portal-navigation');
+    document.addEventListener('pointerdown', function (event) {
+        if (!navigation.contains(event.target)) navigation.open = false;
+    });
+    navigation.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && navigation.open) {
+            navigation.open = false;
+            navigation.querySelector('summary').focus();
+        }
+    });
+    navigation.addEventListener('click', function (event) {
+        if (event.target.closest('a')) navigation.open = false;
+    });
 
     ui.consent.addEventListener('change', render);
     ui.primary.addEventListener('click', function () {

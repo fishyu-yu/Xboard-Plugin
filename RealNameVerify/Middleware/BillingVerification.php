@@ -32,7 +32,7 @@ final class BillingVerification
                     $owner = User::find($ownerId);
                     if ($owner === null) throw new VerificationException('账单对应账户不可用。', 403, 'AUTH_ACCOUNT_UNAVAILABLE');
                     if ($owner->banned) throw new VerificationException('此账户暂时不可用。', 403, 'AUTH_ACCOUNT_UNAVAILABLE');
-                    $verification->assertVerified($owner);
+                    $verification->assertAccess($owner);
                 }
             }
         } catch (VerificationException $error) {

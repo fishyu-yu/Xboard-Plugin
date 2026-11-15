@@ -3,6 +3,13 @@
 版本以每个插件的 `config.json` 为准，分别采用 SemVer 和 `<插件目录>/v<版本>` 标签。
 本记录不把本地模拟测试等同于生产验收，也不追溯撤销旧版本已合法授予的许可。
 
+## 2026-11-16 — RealNameVerify 1.1.0
+
+- 账户默认无需实名。后台「认证用户」列出全部账户，管理员可以按邮箱或用户 ID 搜索并设置或取消实名要求。
+- 仅对被要求实名且未通过的账户执行服务端门禁。用户中心保留页面导航并提示前往认证。
+- 认证页增加 Whale 主题样式的「菜单」，可跳转到仪表盘、套餐、订单等页面。
+- 增加只加列迁移 `verification_required`，保留历史认证和人工判定。升级后需为仍要求实名的账户设置要求。
+
 ## 2026-11-14 — RealNameVerify 1.0.5
 
 - 修复 Xboard 后台管理页调用 `api/v2/{secure_path}/plugin/real-name-verify/*` 时出现 `The route ... could not be found`：管理路由改由插件路由文件以 `api/v2/{realNameSecurePath}` 动态段注册，不再依赖插件启动阶段读取 `admin_setting('secure_path')`；单段与多段管理员路径均可命中，`AdminAuth` 继续校验 Sanctum 管理员身份。

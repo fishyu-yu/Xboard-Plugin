@@ -11,17 +11,17 @@
 | 订阅展示页 / `SubscriptionPage` | **1.0.14** | 浏览器打开原订阅链接时显示套餐、流量、到期时间、导入按钮和本地二维码；客户端仍走原订阅生成流程 | PHP 8.2+、官方订阅钩子与 `intercept()`、Xboard 自带 BaconQrCode 2.x | [安装、配置与协议说明](SubscriptionPage/README.md) |
 | Telegram 每日签到 / `TelegramCheckin` | **1.0.1** | 扩展官方 Bot，提供账户查询和每日签到送流量 | **官方 Telegram 插件持续启用**，Bot Token / webhook / 绑定已可用，具备数据库迁移权限 | [安装与奖励规则](TelegramCheckin/README.md) |
 | 续费账单与收据 / `RenewalBilling` | **1.0.1** | 生成续费账单、邮件提醒及付款收据，付款仍交给 Xboard | 可访问的 HTTPS `app_url`、SMTP、定时调度、`send_email` 队列、数据库迁移权限 | [安装、账单与邮件要求](RenewalBilling/README.md) |
-| Didit 实名认证 / `RealNameVerify` | **1.0.5（管理路由修复 + 仪表盘实名入口）** | 未认证账户不能读取真实数据；支持仪表盘实名提示/退出登录、用户菜单「实名认证」状态入口；在 Xboard 原插件后台管理认证用户（姓名、身份编码、人工通过/撤销/重置）与运行状态（Sandbox、同步队列、配置检查） | **仅 HTTP 节点同步**；Didit v3 live 应用、证件 / 活体 / 人证比对工作流、API Key、Webhook Secret、同源 HTTPS 用户中心、调度及数据库迁移权限 | [上线限制与完整配置](RealNameVerify/README.md) |
+| Didit 实名认证 / `RealNameVerify` | **1.1.0** | 管理员可搜索任意账户并设置或取消实名要求。认证页提供 Whale 主题菜单，可返回用户中心各页面。 | **仅 HTTP 节点同步**，需要 Didit v3 live 工作流、API Key、Webhook Secret、同源 HTTPS 用户中心、调度及数据库迁移权限 | [上线限制与完整配置](RealNameVerify/README.md) |
 
-RealNameVerify 1.0.5 修复后台管理 API 在动态 `secure_path` 下的 404，并在仪表盘用户菜单增加「实名认证」状态入口；管理功能与 1.0.4 的仪表盘软引导继续保留。其他三个插件版本沿用此前许可、文档与发布整理。旧版 Xboard、缺少相应插件钩子的版本及第三方分支，均需按各插件文档在实际站点验收，不能仅凭版本号判断兼容。
+旧版 Xboard、缺少相应插件钩子的版本及第三方分支，均需按各插件文档在实际站点验收。
 
 ### 实名认证：启用前必须处理的限制
 
-> **RealNameVerify 1.0.5 仅支持 HTTP 节点同步，不支持 Xboard WebSocket 节点模式。** 启用前必须停止旧 `ws-server` daemon，并关闭 Supervisor / systemd / Docker 重启策略等自动拉起，让节点改用 HTTP 同步。插件加载后会拒绝新的 WS 启动、重启和 reload，但无法追溯控制从未加载插件的既有 daemon。依赖 WS 的站点不要启用此包。
+> **RealNameVerify 仅支持 HTTP 节点同步，不支持 Xboard WebSocket 节点模式。** 启用前必须停止旧 `ws-server` daemon，并关闭 Supervisor / systemd / Docker 重启策略等自动拉起，让节点改用 HTTP 同步。插件加载后会拒绝新的 WS 启动、重启和 reload，但无法追溯控制从未加载插件的既有 daemon。依赖 WS 的站点不要启用此包。
 >
-> **门禁会影响全部已有用户，不会自动豁免老用户、已有套餐或管理员自己的用户中心账户。** 请先在独立测试站配置 Didit、确认引导和服务端门禁，再安排启用时间并通知用户。HTTP 节点授权变更要等节点下次同步，不保证立即断开已有连接。
+> **升级到 1.1.0 后，既有和新注册账户默认无需实名。** 管理员可在「认证用户」逐个设置要求。HTTP 节点授权在节点下次同步时更新。
 
-安装 RealNameVerify 后，其他三个插件的相关用户入口也受认证门禁约束；`raw=1`、已有订阅 token、Telegram 绑定或签名账单链接都不能作为绕过方式。完整拦截范围、主题兼容、回调验签、隐私及故障恢复见 [RealNameVerify/README.md](RealNameVerify/README.md)。
+对被要求实名的账户，订阅、Telegram 和签名账单等相关入口均检查认证状态。完整拦截范围、主题兼容、回调验签、隐私及故障恢复见 [RealNameVerify/README.md](RealNameVerify/README.md)。
 
 ## 下载安装包
 
@@ -34,9 +34,9 @@ RealNameVerify 1.0.5 修复后台管理 API 在动态 `secure_path` 下的 404�
 | `SubscriptionPage-1.0.14.zip` | `SubscriptionPage-1.0.14.zip.sha256` |
 | `TelegramCheckin-1.0.1.zip` | `TelegramCheckin-1.0.1.zip.sha256` |
 | `RenewalBilling-1.0.1.zip` | `RenewalBilling-1.0.1.zip.sha256` |
-| `RealNameVerify-1.0.5.zip` | `RealNameVerify-1.0.5.zip.sha256` |
+| `RealNameVerify-1.1.0.zip` | `RealNameVerify-1.1.0.zip.sha256` |
 
-RealNameVerify 1.0.5 修复后台管理 API 的动态 `secure_path` 路由并增加仪表盘实名状态入口；1.0.4 的仪表盘软引导、认证用户与运行状态管理（含一条只加列迁移）及加密身份快照继续保留。可从本仓库最新插件合集 Release 下载当前安装包；1.0.2/1.0.3 的能力保留，已发布的安装包与标签不覆盖。
+实名插件 1.1.0 安装包位于其独立 Release，其他插件可从插件合集 Release 下载。升级实名插件时需执行新增的只加列迁移。
 
 **上传的是这些单插件安装包，不是 GitHub 自动提供的 `Source code (zip)` / `Source code (tar.gz)`。** 自动源码归档包含整个开发仓库，不是 Xboard 后台可直接安装的插件包。
 

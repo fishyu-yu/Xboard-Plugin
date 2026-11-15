@@ -321,6 +321,7 @@
     "config.json",
     "database/migrations/2026_11_13_000001_create_real_name_verifications.php",
     "database/migrations/2026_11_14_000001_add_admin_fields_to_real_name_verifications.php",
+    "database/migrations/2026_11_16_000001_add_verification_required_to_real_name_verifications.php",
     "resources/assets/appearance.js",
     "resources/assets/auth.js",
     "resources/assets/guard.css",

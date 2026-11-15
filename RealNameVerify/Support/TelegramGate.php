@@ -23,7 +23,7 @@ final class TelegramGate
                 $token = self::subscriptionToken($message->args[0] ?? null);
                 if ($token === null) {
                     // Never fall through to a more permissive downstream /bind parser.
-                    $reply = '订阅地址无法安全识别，请登录用户中心完成实名认证后使用完整订阅地址绑定。';
+                    $reply = '订阅地址无法安全识别，请从用户中心复制完整订阅地址后重试。';
                     self::reply($message, $reply);
                     return true;
                 }
@@ -32,7 +32,7 @@ final class TelegramGate
                 $users = User::where('telegram_id', $message->chat_id)->limit(2)->get();
             }
             if ($users->isEmpty()) return $handled; // Official handler gives the binding instructions.
-            if ($users->count() === 1 && $verification->isVerified($users->first())) return $handled;
+            if ($users->count() === 1 && !$users->first()->banned && $verification->allowsAccess($users->first())) return $handled;
             $reply = '请先登录用户中心完成实名认证，再使用账户和签到功能。';
         } catch (\Throwable) {
             $reply = '暂时无法确认实名认证状态，请登录用户中心重试。';

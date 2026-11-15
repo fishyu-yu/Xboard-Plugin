@@ -145,6 +145,7 @@ diagnosticCheck(array_keys($body['diagnostics']) === ['operation', 'category', '
 
 // Distinguish a post-create LOCAL encryption failure. Keep the attempt and do not retry billing.
 $user = User::create(['id' => 1]);
+(new Verification($settings))->setRequired($user->id, true, '测试要求实名');
 $calls = 0;
 fakeProvider(function ($request) use (&$calls, $session, $workflow) {
     $calls++;
@@ -164,7 +165,7 @@ diagnosticCheck(str_contains($error->getMessage(), '不要重新生成 APP_KEY')
 // A failed decision fetch must not renew confirmation time or silently change approval policy.
 $approved = User::create(['id' => 2]);
 $checkedAt = time() - 60;
-DB::table(Verification::TABLE)->insert(['user_id' => 2, 'session_id' => 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee', 'vendor_data' => $vendor,
+DB::table(Verification::TABLE)->insert(['user_id' => 2, 'verification_required' => true, 'session_id' => 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee', 'vendor_data' => $vendor,
     'workflow_id' => $workflow, 'status' => 'Approved', 'verified_at' => $checkedAt, 'last_checked_at' => $checkedAt,
     'created_at' => $checkedAt, 'updated_at' => $checkedAt]);
 fakeProvider(fn () => Http::response(['error' => 'DO_NOT_LEAK'], 401));

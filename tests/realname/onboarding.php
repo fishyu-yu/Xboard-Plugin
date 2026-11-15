@@ -71,44 +71,36 @@ function onboardingClearKeys(string $tag): array
     return $keys;
 }
 
-function onboardingAssertGuard(string $html, string $expected): void
+function onboardingAssertGuard(string $html): void
 {
     $tag = onboardingGuardTag($html);
-    onboardingCheck(onboardingAttribute($tag, 'data-allow-dashboard') === $expected,
-        'guard exposes data-allow-dashboard="' . $expected . '"');
+    onboardingCheck(onboardingAttribute($tag, 'data-allow-dashboard') === null,
+        'guard has no hard redirect mode');
     $keys = onboardingClearKeys($tag);
     onboardingCheck(in_array('auth_data', $keys, true) && in_array('token', $keys, true),
         'guard data-clear-keys clears theme auth_data and token');
 }
 
-onboardingCheck((new Settings([]))->allowDashboard() === true, 'allowDashboard defaults to true when absent');
-onboardingCheck((new Settings(['allow_dashboard' => '0']))->allowDashboard() === false, 'allowDashboard treats "0" as disabled');
-onboardingCheck((new Settings(['allow_dashboard' => false]))->allowDashboard() === false, 'allowDashboard treats boolean false as disabled');
-onboardingCheck((new Settings(['allow_dashboard' => '1']))->allowDashboard() === true, 'allowDashboard treats "1" as enabled');
-onboardingCheck((new Settings(['allow_dashboard' => true]))->allowDashboard() === true, 'allowDashboard treats boolean true as enabled');
-
 onboardingEnable();
-onboardingAssertGuard(onboardingInject(), '1');
-onboardingEnable(['allow_dashboard' => '0']);
-onboardingAssertGuard(onboardingInject(), '0');
+onboardingAssertGuard(onboardingInject());
 onboardingEnable(['allow_dashboard' => false]);
-onboardingAssertGuard(onboardingInject(), '0');
-onboardingEnable(['allow_dashboard' => '1']);
-onboardingAssertGuard(onboardingInject(), '1');
+onboardingAssertGuard(onboardingInject());
+onboardingEnable(['theme_guard_enabled' => false]);
+onboardingCheck(!str_contains(onboardingInject(), 'data-realname-guard'), 'display setting can disable theme notices');
 
 $manifestPath = dirname(__DIR__, 2) . '/RealNameVerify/config.json';
 $manifestRaw = file_get_contents($manifestPath);
 onboardingCheck(is_string($manifestRaw), 'plugin manifest config.json is readable');
 $manifest = json_decode((string) $manifestRaw, true, 512, JSON_THROW_ON_ERROR);
-$definition = $manifest['config']['allow_dashboard'] ?? null;
-onboardingCheck(is_array($definition), 'plugin manifest documents allow_dashboard');
-onboardingCheck(($definition['type'] ?? null) === 'boolean', 'allow_dashboard is declared as a boolean');
-onboardingCheck(array_key_exists('default', $definition) && $definition['default'] === true, 'config.json allow_dashboard default is true');
+$definition = $manifest['config']['theme_guard_enabled'] ?? null;
+onboardingCheck(($definition['type'] ?? null) === 'boolean' && $definition['default'] === true,
+    'plugin manifest enables theme notices by default');
+onboardingCheck(!isset($manifest['config']['allow_dashboard']), 'obsolete force-redirect setting is removed');
 $defaults = [];
 foreach ($manifest['config'] as $name => $item) {
     if (is_array($item) && array_key_exists('default', $item)) $defaults[$name] = $item['default'];
 }
-onboardingCheck((new Settings($defaults))->allowDashboard() === true, 'shipped manifest defaults keep dashboard access on');
+onboardingCheck((new Settings($defaults))->themeGuardEnabled() === true, 'shipped manifest defaults enable theme notices');
 
 onboardingEnable();
 $page = (new VerificationController())->page();

@@ -61,9 +61,10 @@ Windows 当前工作区可用便携 PHP；例如：
 覆盖内容：
 
 - 1.0.5 管理路由与仪表盘入口：管理 API 在任意 `secure_path`（含多段路径）下命中、未命中后缀不被通配捕获、管理员权限不变；仪表盘菜单注入实名入口、未认证/已认证徽标、匿名不注入、切换账户同步。
-- 1.0.4 仪表盘软引导与退出：仪表盘内实名提示、退出登录目标、仅实际 `REALNAME_REQUIRED` 才替换错误文案、软/强制模式开关、服务端数据门禁不变。
+- 按用户启用和取消实名要求，覆盖没有认证记录的账户、后台权限、受限接口放行、认证记录保留和节点批量授权。
+- 页面实名提示与退出：仅实际 `REALNAME_REQUIRED` 才替换仪表盘错误文案，认证页菜单可回到指定用户中心页面。
 - 1.0.4 认证用户与运行状态管理：身份快照加密存储与解密容错、管理员/普通用户/匿名权限、分页搜索排序、输入校验、人工通过/撤销/恢复/重置对门禁与用户状态的影响、Sandbox 放行开关、运行配置保存不覆盖密钥、同步排队、禁用插件后管理接口失效、`admin_menus`/`admin_crud` 与已注册路由一致性。测试使用模型替身请求解析与真实 Illuminate Router，**不等于在真实 Xboard 管理员 SPA 中验证了 `secure_path`、Sanctum 登录态和浏览器渲染**。
-- 1.0.3 Whale UI（保留）：品牌 / Logo / 默认外观仅公开字段投影，安全 URL 与按来源收窄的图片 CSP、nonce 首屏外观脚本、无新增业务导航、输入与品牌转义。
+- Whale UI：品牌 / Logo / 默认外观仅公开字段投影，安全 URL 与按来源收窄的图片 CSP、nonce 首屏外观脚本和固定同源业务导航。
 - 1.0.2 诊断回归（保留）：HTTP 状态和操作阶段、Guzzle / Laravel 连接异常与 cURL errno 分类、网络 / 本地客户端 / 加密错误区分、消息与 JSON 硬白名单脱敏、不保留原异常链、新建不自动重试、失败刷新不延长批准有效期。
 - Didit v3 请求、固定 origin、禁止重定向、超时、付费创建不重试、会话复用、稳定匿名账户标识、明确同意、当日额度、URL 加密和安全地址。
 - raw-body / V2 验签、Previous 签名、已签时间戳、伪造 / 过期 / 非 live / 测试回调隔离、通知持久化、幂等、旧会话关联、状态撤销和 24 小时确认 TTL。
@@ -99,6 +100,7 @@ php -S 127.0.0.1:8790 tests/realname/preview.php
 
 ```text
 http://localhost:8790/demo/login?state=unverified
+http://localhost:8790/demo/login?state=exempt
 http://localhost:8790/demo/login?state=pending
 http://localhost:8790/demo/login?state=review
 http://localhost:8790/demo/login?state=approved
@@ -122,7 +124,7 @@ BROWSER_CHANNEL=msedge npm run test:realname:browser
 
 或设置 `BROWSER_CHANNEL=chrome` / `REALNAME_PREVIEW_URL`。Playwright 浏览器未安装时默认选择本机 Edge。
 
-浏览器回归覆盖实际页面的同意 / 创建 / 继续 / 刷新、callback 伪造、审核 / 过期缓存 / 每日额度、桌面 / 320px / 深浅色 / reduced-motion、账号切换和旧响应隔离、非白名单外跳、默认主题同 tab 登录未提交 hash 的引导、域 Cookie 清理等。新增 `browser_whale_ui.cjs` 检查门户 tokens 与几何、三态外观与持久化 / 系统跟随 / 跨页同步、键盘菜单、受限 storage、手机单列、SVG 成功状态与无业务导航；`browser_onboarding.cjs` 检查仪表盘软提示、仅 423 实名响应才替换错误文案、退出登录、强制模式回退和 logout 页面不被重定向。Didit 导航全部由 Playwright 拦截，**不访问真实认证服务**。
+浏览器回归覆盖认证会话操作、伪造回调、审核和尝试次数、桌面和 320px 布局、深浅色、账号切换与旧响应隔离、外跳安全、默认主题同标签页登录及 Cookie 清理。`browser_whale_ui.cjs` 检查键盘菜单、移动端布局、外观持久化与跨页同步。`browser_onboarding.cjs` 检查运行时变更实名要求、实际 423 的提示、退出登录和导航。Didit 跳转由 Playwright 拦截。
 
 截图保存在 `tests/output/realname-*.png`，不进入 ZIP 或 Git。测试脚本不会启动真实客户端、不操作生产账户。
 
@@ -132,4 +134,4 @@ BROWSER_CHANNEL=msedge npm run test:realname:browser
 php tools/package.php RealNameVerify
 ```
 
-输出 `dist/RealNameVerify-1.0.5.zip` 及 `.sha256`，检查包内必需文件。公开路由脚本由插件自身读取本地资源提供，不依赖升级时重新发布 public 目录文件。
+输出 `dist/RealNameVerify-1.1.0.zip` 及 `.sha256`，检查包内必需文件。公开路由脚本由插件自身读取本地资源提供。

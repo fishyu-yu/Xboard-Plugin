@@ -40,13 +40,15 @@ final class RequireVerification
                 if ($user->banned) {
                     return Responses::error(new VerificationException('此账户暂时不可用，请联系站点管理员。', 403, 'AUTH_ACCOUNT_UNAVAILABLE'));
                 }
-                $verification->assertVerified($user);
+                $verification->assertAccess($user);
             }
         } catch (VerificationException $error) {
-            if ($user instanceof User && $this->isIdentityBootstrap($request)) return $this->minimalIdentity($user);
+            if ($user instanceof User && !$user->banned && $this->isIdentityBootstrap($request)) {
+                return $this->minimalIdentity($user, $error->errorCode === 'REALNAME_REQUIRED');
+            }
             return Responses::error($error);
         } catch (\Throwable $error) {
-            if ($user instanceof User && $this->isIdentityBootstrap($request)) return $this->minimalIdentity($user);
+            if ($user instanceof User && !$user->banned && $this->isIdentityBootstrap($request)) return $this->minimalIdentity($user, false);
             return Responses::unavailable($error);
         }
         // Do not convert exceptions from the core controller into KYC/service failures.
@@ -59,12 +61,12 @@ final class RequireVerification
             && in_array($request->method(), ['GET', 'HEAD'], true);
     }
 
-    private function minimalIdentity(User $user): Response
+    private function minimalIdentity(User $user, bool $required): Response
     {
         // Keep theme login checks working, without exposing UUID, balance, plan or subscription.
         return Responses::data([
             'id' => (int) $user->id, 'email' => (string) $user->email,
-            'banned' => (bool) $user->banned, 'real_name_required' => true,
+            'banned' => (bool) $user->banned, 'real_name_required' => $required,
         ]);
     }
 

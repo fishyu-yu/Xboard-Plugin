@@ -23,10 +23,12 @@ Http::preventStrayRequests();Http::fake(function($r,$options) use(&$sessions,&$c
  if($id===$failSession)return Http::response(['private'=>'secret'],503);
  return Http::response($sessions[$id]+['status'=>$decision,'environment'=>'live','id_verifications'=>[['status'=>'Approved']],'liveness_checks'=>[['status'=>'Approved']],'face_matches'=>[['status'=>'Approved']]],200);
 });
-$u=User::create([]);try{$v->start($u,true);throw new RuntimeException('expected unavailable');}catch(VerificationException $e){check($e->httpStatus===503&&!str_contains($e->getMessage(),'provider'),'safe error');}
+$u=User::create([]);$v->setRequired($u->id,true,'测试要求实名');try{$v->start($u,true);throw new RuntimeException('expected unavailable');}catch(VerificationException $e){check($e->httpStatus===503&&!str_contains($e->getMessage(),'provider'),'safe error');}
 $r=(array)DB::table(Verification::TABLE)->where('user_id',$u->id)->first();check((int)$r['attempts']===1&&$r['session_id']===null&&$creationCalls===1,'failed creation counts once without retry');$stable=$r['vendor_data'];$failPost=false;$v->start($u,true);$r=(array)DB::table(Verification::TABLE)->where('user_id',$u->id)->first();check($r['vendor_data']===$stable&&(int)$r['attempts']===2,'retry kept stable account nonce and count');
 $v->start($u,true);check($creationCalls===2,'second start never bills existing session');
-$u2=User::create([]);$u3=User::create([]);$v->start($u2,true);$v->start($u3,true);
+$u2=User::create([]);$u3=User::create([]);
+$v->setRequired($u2->id,true,'测试要求实名');$v->setRequired($u3->id,true,'测试要求实名');
+$v->start($u2,true);$v->start($u3,true);
 $rows=DB::table(Verification::TABLE)->orderBy('id')->get();check(count(array_unique(array_column($rows->all(),'vendor_data')))===3,'separate random account aliases');
 DB::table(Verification::TABLE)->update(['next_sync_at'=>time()-1000]);$failSession=$rows[0]->session_id;
 $out=$v->sync(2);check($out===['processed'=>2,'failed'=>1,'remaining'=>1],'bounded fair batch and counters');check(DB::table(Verification::TABLE)->where('user_id',$u->id)->value('last_refresh_attempt_at')>0,'failed sync attempt timestamp committed');

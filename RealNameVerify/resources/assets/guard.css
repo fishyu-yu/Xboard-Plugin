@@ -1,17 +1,4 @@
-/* Loaded before theme scripts. Use the host portal's own palette when the guidance bridge blocks it. */
-html.realname-checking body > *:not(script):not(style):not(link):not(.realname-guard-message):not(.realname-dashboard-notice) { visibility: hidden !important; }
-.realname-guard-message { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: var(--background-color, #ffffff); color: var(--text-color, #17191c); font: 14px/1.7 Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; text-align: center; }
-.realname-guard-message h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.5px; }
-.realname-guard-message p { max-width: 400px; margin: 0 0 8px; color: var(--secondary-text-color, #63676e); font-size: 13px; }
-.realname-guard-message a { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; width: min(100%, 320px); padding: 9px 18px; border: 1px solid var(--border-color, #eceef0); border-radius: 999px; color: inherit; background: var(--card-background, #ffffff); text-decoration: none; font-size: 12px; }
-.realname-guard-message a:first-of-type { background: var(--text-color, #17191c); color: var(--card-background, #ffffff); border-color: var(--text-color, #17191c); }
-.realname-guard-message a:focus-visible { outline: 2px solid #2497b5; outline-offset: 4px; }
-body.dark-theme .realname-guard-message { background: var(--background-color, #121416); color: var(--text-color, #f0f1f3); }
-body.dark-theme .realname-guard-message p { color: var(--secondary-text-color, #9ca1a8); }
-body.dark-theme .realname-guard-message a { border-color: var(--border-color, #2c3035); background: var(--card-background, #191c1f); }
-body.dark-theme .realname-guard-message a:first-of-type { background: var(--text-color, #f0f1f3); color: var(--card-background, #191c1f); }
-
-/* A persistent, non-blocking dashboard notice for users who are allowed to see the portal. */
+/* A non-blocking notice styled with the host portal's palette. */
 .realname-dashboard-notice {
     position: fixed;
     right: max(18px, env(safe-area-inset-right, 0px));

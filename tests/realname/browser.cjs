@@ -125,10 +125,23 @@ async function login(page, scenario, options = '') {
         await page.waitForURL(base + '/#/dashboard');
         await page.locator('.realname-dashboard-notice').waitFor();
         equal(await page.locator('.realname-dashboard-notice').isVisible(), true, 'unverified soft mode keeps dashboard visible with a real-name notice');
-        await page.goto(base + '/demo/login?state=unverified&target=theme&soft=0');
+        await page.getByRole('link', { name: '前往认证', exact: true }).click();
         await page.waitForURL(base + '/real-name-verify');
         await page.getByRole('heading', { name: '完成实名认证，继续使用', exact: true }).waitFor();
-        checks++;
+        await page.getByText('菜单', { exact: true }).click();
+        await page.getByRole('link', { name: '账户设置', exact: true }).click();
+        await page.waitForURL(base + '/#/profile');
+        await page.locator('.realname-dashboard-primary').waitFor();
+        equal(page.url(), base + '/#/profile', 'selected user can follow the menu to another page and stay there');
+        await login(page, 'exempt');
+        await page.getByRole('heading', { name: '当前账户无需认证', exact: true }).waitFor();
+        equal(await page.locator('#verification-consent').isVisible(), false, 'exempt account has no Didit form');
+        await Promise.all([
+            page.waitForURL(base + '/#/dashboard'),
+            page.waitForResponse(response => response.url().endsWith('/real-name-verify/status')),
+            page.locator('#primary-action').click(),
+        ]);
+        equal(await page.locator('.realname-dashboard-notice').count(), 0, 'exempt account sees no portal notice');
         await page.goto(base + '/demo/login?state=approved&target=theme');
         await page.waitForURL(base + '/#/dashboard');
         await page.getByRole('heading', { name: '用户中心演示', exact: true }).waitFor({ state: 'visible' });
@@ -197,6 +210,7 @@ async function login(page, scenario, options = '') {
             value: 'Bearer realname-preview-panel-token', time: Date.now(), expire: Date.now() + 3600000,
         })));
         // No hashchange/storage event: the real default router can still be waiting for info.uuid.
+        await loginPage.getByRole('link', { name: '前往认证', exact: true }).click();
         await loginPage.waitForURL(base + '/real-name-verify');
         await loginPage.getByRole('heading', { name: '完成实名认证，继续使用', exact: true }).waitFor();
         checks++;
