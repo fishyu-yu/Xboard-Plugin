@@ -31,6 +31,7 @@ final class VerificationController extends Controller
         return response()->view('RealNameVerify::verify', [
             'brand' => $brand, 'nonce' => $nonce,
             'logo' => $appearance['logo'], 'defaultAppearance' => $appearance['appearance'],
+            'navigation' => $appearance['navigation'],
             'brandSvg' => $this->asset('whale-logo.svg'),
             'appearanceScript' => $this->asset('appearance.js'),
             'bootJson' => json_encode($boot, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),

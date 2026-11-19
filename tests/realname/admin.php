@@ -92,6 +92,18 @@ $user = User::create(['id' => 12, 'email' => 'kyc@example.test']);
 
 $service = Runtime::verification();
 adminCheck($service instanceof Verification, 'runtime resolves enabled verification service');
+$saveUser = static fn (array $payload) => adminDispatch('/plugin/real-name-verify/users/save', 'POST', $admin, $payload);
+$untouched = adminJson(adminDispatch('/plugin/real-name-verify/users/fetch?search=normal%40example.test', 'GET', $admin));
+adminCheck($untouched['total'] === 1 && $untouched['data'][0]['verification_required'] === 'exempt'
+    && $untouched['data'][0]['effective'] === 'exempt', 'admin can find a user without any verification record');
+adminCheck(adminDispatch('/plugin/real-name-verify/users/save', 'POST', $normal, [
+    'user_id' => $user->id, 'action' => 'require', 'reason' => '越权操作',
+])->getStatusCode() === 403 && !DB::table(Verification::TABLE)->where('user_id', $user->id)->exists(),
+    'regular user cannot impose the requirement or create a record');
+adminCheck($saveUser(['user_id' => $user->id, 'action' => 'require', 'reason' => '要求实名'])->getStatusCode() === 200,
+    'admin can require verification on an account with no record');
+adminCheck($service->status($user)['required'] && !$service->allowsAccess($user) && $service->allowsAccess($normal),
+    'new requirement applies only to the selected account in the same service instance');
 $service->start($user, true);
 $service->refresh($user, true);
 $row = (array) DB::table(Verification::TABLE)->where('user_id', $user->id)->first();
@@ -103,6 +115,16 @@ $identity = IdentityVault::decrypt($row['identity_ciphertext']);
 adminCheck(($identity['name'] ?? null) === '张三 测试' && ($identity['id_number'] ?? null) === 'ID-123456'
     && ($identity['country_code'] ?? null) === 'CN' && ($identity['birth_date'] ?? null) === '1990-01-02', 'identity snapshot round-trips');
 adminCheck(($row['environment'] ?? null) === 'live', 'decision environment recorded');
+$initialSession = $row['session_id'];
+adminCheck($saveUser(['user_id' => $user->id, 'action' => 'exempt', 'reason' => '取消要求'])->getStatusCode() === 200
+    && !$service->status($user)['required'] && $service->allowsAccess($user), 'exempt takes effect immediately');
+$postsBefore = $posts;
+adminCheck(!$service->start($user, true)['can_start'] && !$service->refresh($user, true)['can_resume']
+    && $posts === $postsBefore, 'exemption stops user-initiated provider sessions');
+adminCheck($saveUser(['user_id' => $user->id, 'action' => 'require', 'reason' => '恢复要求'])->getStatusCode() === 200
+    && $service->status($user)['verified']
+    && DB::table(Verification::TABLE)->where('user_id', $user->id)->value('session_id') === $initialSession,
+    'restoring requirement retains the prior valid session and decision');
 DB::table(Verification::TABLE)->where('user_id', $user->id)->update(['last_checked_at' => time() - Verification::APPROVAL_TTL - 1]);
 $staleJson = adminJson(adminDispatch('/plugin/real-name-verify/users/fetch?search=' . $user->id, 'GET', $admin));
 adminCheck($staleJson['data'][0]['effective'] === 'stale' && !$service->isVerified($user), 'expired confirmation reads as stale in the admin table');
@@ -138,7 +160,6 @@ adminCheck(adminDispatch('/plugin/real-name-verify/users/fetch?pageSize=101', 'G
 adminCheck(adminDispatch('/plugin/real-name-verify/users/fetch?current=0', 'GET', $admin)->getStatusCode() === 422, 'invalid page index is rejected');
 adminCheck(adminDispatch('/plugin/real-name-verify/users/fetch?sort_field=email%20desc', 'GET', $admin)->getStatusCode() === 200, 'unknown sort field falls back safely');
 
-$saveUser = static fn (array $payload) => adminDispatch('/plugin/real-name-verify/users/save', 'POST', $admin, $payload);
 adminCheck(adminJson($saveUser(['user_id' => $user->id, 'action' => 'approve']))['code'] === 'REALNAME_ADMIN_REASON_REQUIRED', 'manual approval requires a reason');
 adminCheck(adminJson($saveUser(['user_id' => $user->id, 'action' => 'approve', 'reason' => 'x']))['code'] === 'REALNAME_ADMIN_REASON_REQUIRED', 'one-character reason is rejected');
 adminCheck(adminJson($saveUser(['user_id' => $user->id, 'action' => 'unknown', 'reason' => '原因说明']))['code'] === 'REALNAME_ADMIN_INVALID', 'unknown action is rejected');
@@ -160,7 +181,7 @@ adminCheck($status['state'] === 'approved' && $status['manual'] === 'approved' &
 adminCheck($saveUser(['user_id' => $user->id, 'action' => 'revoke', 'reason' => '风控撤销'])->getStatusCode() === 200, 'manual revocation succeeds');
 adminCheck(!$service->isVerified($user), 'manual revocation overrides provider approval state');
 try {
-    $service->assertVerified($user);
+    $service->assertAccess($user);
     throw new RuntimeException('revoked user passed the access gate');
 } catch (VerificationException $error) {
     adminCheck($error->httpStatus === 423 && $error->errorCode === 'REALNAME_REQUIRED', 'revoked user is denied by the access gate');
@@ -208,12 +229,12 @@ $runtimeJson = json_encode($runtime, JSON_UNESCAPED_UNICODE);
 adminCheck(!str_contains($runtimeJson, 'fixture-admin-api-key') && !str_contains($runtimeJson, 'fixture-admin-webhook-secret'), 'runtime page never returns secrets');
 adminCheck(str_contains($runtimeJson, 'accept_sandbox_approvals') && str_contains($runtimeJson, 'max_attempts_per_day'), 'runtime rows carry editable config values');
 
-adminCheck($saveRuntime(['theme_guard_enabled' => false, 'allow_dashboard' => false, 'max_attempts_per_day' => 5])->getStatusCode() === 200, 'runtime settings save succeeds');
+adminCheck($saveRuntime(['theme_guard_enabled' => false, 'max_attempts_per_day' => 5])->getStatusCode() === 200, 'runtime settings save succeeds');
 $stored = json_decode((string) DB::table('v2_plugins')->where('code', Runtime::CODE)->value('config'), true, 512, JSON_THROW_ON_ERROR);
-adminCheck($stored['theme_guard_enabled'] === false && $stored['allow_dashboard'] === false && (int) $stored['max_attempts_per_day'] === 5, 'runtime settings persist in plugin config');
+adminCheck($stored['theme_guard_enabled'] === false && (int) $stored['max_attempts_per_day'] === 5, 'runtime settings persist in plugin config');
 adminCheck(($stored['api_key'] ?? null) === 'fixture-admin-api-key' && ($stored['webhook_secret'] ?? null) === 'fixture-admin-webhook-secret', 'runtime save preserves credentials');
 adminCheck(adminJson($saveRuntime(['max_attempts_per_day' => 11]))['code'] === 'REALNAME_ADMIN_INVALID', 'invalid daily limit is rejected');
-adminCheck(adminJson($saveRuntime(['allow_dashboard' => 'maybe']))['code'] === 'REALNAME_ADMIN_INVALID', 'invalid boolean is rejected');
+adminCheck(adminJson($saveRuntime(['theme_guard_enabled' => 'maybe']))['code'] === 'REALNAME_ADMIN_INVALID', 'invalid boolean is rejected');
 
 $queued = adminJson($saveRuntime(['sync_now' => true]));
 adminCheck(($queued['data']['queued'] ?? 0) >= 1, 'sync_now queues existing sessions');
@@ -222,8 +243,9 @@ adminCheck((int) DB::table(Verification::TABLE)->where('user_id', $user->id)->va
 // A manual approval can be issued before a user ever created a session.
 $manualOnly = User::create(['id' => 13, 'email' => 'manual-only@example.test']);
 adminCheck($saveUser(['user_id' => $manualOnly->id, 'action' => 'approve', 'reason' => '外部资料核验'])->getStatusCode() === 200, 'manual approval creates a record when none exists');
+$service->setRequired($manualOnly->id, true, '设置实名要求');
 adminCheck($service->isVerified($manualOnly), 'manual-only approval grants access');
-adminCheck(in_array((int) $manualOnly->id, $service->approvedUserIds([(int) $manualOnly->id, (int) $user->id]), true), 'node export batch honours manual approval');
+adminCheck(in_array((int) $manualOnly->id, $service->allowedUserIds([(int) $manualOnly->id, (int) $user->id]), true), 'node export batch honours manual approval');
 $manualList = adminJson(adminDispatch('/plugin/real-name-verify/users/fetch?search=manual-only', 'GET', $admin));
 adminCheck(($manualList['total'] ?? 0) === 1 && $manualList['data'][0]['effective'] === 'manual_approved', 'manual-only approval is visible in the list');
 
@@ -269,5 +291,13 @@ adminCheck(Schema::hasColumn(Verification::TABLE, 'session_id'), 'rollback prese
 $migration->up();
 adminCheck(Schema::hasColumn(Verification::TABLE, 'identity_ciphertext')
     && Schema::hasColumn(Verification::TABLE, 'last_admin_reason'), 'migration re-applies all additive columns');
+
+$requirementMigration = require dirname(__DIR__, 2) . '/RealNameVerify/database/migrations/2026_11_16_000001_add_verification_required_to_real_name_verifications.php';
+$legacy = DB::table(Verification::TABLE)->where('user_id', $user->id);
+$sessionBefore = $legacy->value('session_id');
+$requirementMigration->down();
+$requirementMigration->up();
+adminCheck($sessionBefore !== null && $legacy->value('session_id') === $sessionBefore
+    && !(bool) $legacy->value('verification_required'), 'upgrade retains existing sessions and makes legacy accounts exempt');
 
 echo PHP_EOL . $checks . ' admin management checks passed.' . PHP_EOL;

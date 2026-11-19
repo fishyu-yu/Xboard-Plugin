@@ -38,7 +38,13 @@ module.exports = async function whaleUiChecks(browser, base) {
         check(await page.evaluate(() => localStorage.getItem('whale-appearance')), null, 'legacy dark cache is not mistaken for a saved dark preference');
         check(layout.primary, 'rgb(23, 25, 28)', 'primary action is ink, not a blue or warm-grey default');
         check(layout.heading, '29px', 'page title follows Whale type scale');
-        check(await page.locator('a[href*="#/shop"], a[href*="#/order"], a[href*="#/dashboard"]').count(), 0, 'locked shell does not expose business navigation');
+        const menu = page.locator('.portal-menu-button');
+        await menu.focus();
+        await page.keyboard.press('Enter');
+        check(await page.getByRole('navigation', { name: '用户中心导航' }).getByRole('link').count(), 8, 'keyboard opens all eight Whale routes');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Escape');
+        check(await menu.evaluate(element => element === document.activeElement && !element.parentElement.open), true, 'Escape closes navigation and restores focus');
         check(await page.locator('.verification-steps li').count(), 3, 'guide contains a real three-step process, not fabricated progress');
         check(await page.locator('.brand-mark > svg').evaluate(element => getComputedStyle(element).visibility), 'visible', 'bundled original Whale mark paints without a network image');
         check(await page.locator('#service-message').isVisible(), false, 'unverified state avoids duplicate boilerplate');
@@ -104,9 +110,19 @@ module.exports = async function whaleUiChecks(browser, base) {
         for (const width of [760, 375, 320]) {
             await page.setViewportSize({ width, height: 900 });
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, width + 'px has no horizontal overflow');
+            const brand = await page.locator('.brand').boundingBox();
+            const trigger = await menu.boundingBox();
+            check(brand.x + brand.width < trigger.x, true, width + 'px leaves space between the brand and navigation');
             check(await page.locator('.verification-layout').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 1, width + 'px stacks guidance below the state card');
         }
         check(await page.locator('.portal-header-inner').evaluate(element => element.getBoundingClientRect().height), 82, 'mobile header follows Whale 82px scale');
+        await menu.click();
+        check(await page.locator('.portal-menu').evaluate(element => {
+            const bounds = element.getBoundingClientRect();
+            return bounds.left >= 0 && bounds.right <= innerWidth;
+        }), true, 'open navigation fits the 320px viewport');
+        await page.locator('.portal-header').click({ position: { x: 10, y: 10 } });
+        check(await page.locator('.portal-menu').isVisible(), false, 'outside click closes navigation');
         await page.screenshot({ path: path.join(__dirname, '../output/realname-whale-mobile.png'), fullPage: true });
         await page.goto(base + '/demo/login?state=approved');
         await page.getByRole('heading', { name: '实名认证已完成', exact: true }).waitFor();

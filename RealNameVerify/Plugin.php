@@ -42,7 +42,7 @@ final class Plugin extends AbstractPlugin
             $user = $payload[0] ?? null;
             if (!$user instanceof User) throw new ApiException('无法确认购买账户，请重新登录。', 401);
             try {
-                Runtime::verification()?->assertVerified($user);
+                Runtime::verification()?->assertAccess($user);
             } catch (VerificationException $error) {
                 throw new ApiException($error->getMessage(), $error->httpStatus);
             } catch (\Throwable) {
@@ -57,9 +57,9 @@ final class Plugin extends AbstractPlugin
                 if ($verification === null) return;
                 $user = request()->user();
                 if (!$user instanceof User) throw new VerificationException('订阅凭据无效。', 401, 'AUTH_REQUIRED');
-                $verification->assertVerified($user);
+                $verification->assertAccess($user);
             } catch (VerificationException $error) {
-                $this->intercept(Responses::error($error));
+                $this->intercept(Responses::subscriptionError(request(), $error));
             } catch (\Throwable $error) {
                 $this->intercept(Responses::unavailable($error));
             }
@@ -74,10 +74,10 @@ final class Plugin extends AbstractPlugin
         try {
             $verification = Runtime::verification();
             if ($verification === null || $users->isEmpty()) return $users;
-            $allowed = array_fill_keys($verification->approvedUserIds($users->pluck('id')->all()), true);
+            $allowed = array_fill_keys($verification->allowedUserIds($users->pluck('id')->all()), true);
             return $users->filter(static fn ($user): bool => isset($allowed[(int) data_get($user, 'id')]))->values();
         } catch (\Throwable) {
-            // Fail closed if migrations/config/state are unavailable; never send unverified UUIDs.
+            // Fail closed if the account requirements cannot be read.
             return collect();
         }
     }

@@ -47,7 +47,8 @@ preg_match('/<script nonce="([^"]+)"/', $html, $nonce);
 themeCheck(isset($nonce[1]) && str_contains($response->headers->get('Content-Security-Policy'), "'nonce-{$nonce[1]}'"), 'prepaint appearance script uses the response nonce');
 themeCheck(strpos($html, "const key = 'whale-appearance'") < strpos($html, '<style'), 'appearance preference is applied before first stylesheet paint');
 themeCheck(str_contains($html, 'role="menuitemradio"') && substr_count($html, 'role="menuitemradio"') === 3, 'appearance control has exactly three declared modes');
-themeCheck(!str_contains($html, 'href="/#/shop"') && !str_contains($html, 'href="/#/order'), 'unverified shell adds no usable purchase or billing navigation');
+themeCheck(str_contains($html, 'href="/#/shop"') && str_contains($html, 'href="/#/orders"')
+    && str_contains($html, 'href="/#/profile"'), 'verification shell links back to the actual Whale routes');
 
 themeSettings(['theme_Whale-Network' => ['logo_url' => 'HTTPS://cdn.example.test/logo.svg']]);
 themeCheck(ThemePage::make()['logo'] === 'HTTPS://cdn.example.test/logo.svg', 'HTTPS scheme validation is correctly case-insensitive');
@@ -58,6 +59,7 @@ themeSettings(['theme_Whale-Network' => '{broken']);
 themeCheck(ThemePage::make()['brand'] === 'Panel Brand', 'broken optional theme JSON does not break the authentication page');
 themeSettings(['frontend_theme' => 'Xboard', 'theme_Whale-Network' => ['brand_name' => 'Wrong Theme']]);
 themeCheck(ThemePage::make()['brand'] === 'Panel Brand', 'inactive Whale configuration cannot override another theme');
+themeCheck(ThemePage::make()['navigation'] === ['/#/dashboard' => '仪表盘'], 'other themes retain the common dashboard link');
 
 foreach (['javascript:alert(1)', 'data:image/svg+xml,<svg/>', '//evil.example/logo.png', 'https://user:pass@cdn.example.test/logo.svg', "https://cdn.example.test/\nlogo.svg", 'https://cdn.example.test\\@evil.example/logo.svg', 'http://cdn.example.test/logo.png', 'relative/logo.svg'] as $url) {
     themeSettings(['theme_Whale-Network' => ['logo_url' => $url], 'logo' => '']);

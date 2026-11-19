@@ -17,7 +17,6 @@
         clearKeys = ['token', 'auth_data', 'cookie_auth_data', 'userInfo', 'is_admin', 'vuex', 'user', 'auth', 'VUE_NAIVE_ACCESS_TOKEN'];
     }
     const options = { readAuthCookie: script.dataset.readCookie === '1', readWindowAuth: script.dataset.readWindow === '1' };
-    const allowDashboard = script.dataset.allowDashboard === '1';
     const statusUrl = apiBase.replace(/\/$/, '') + '/status';
     const logoutUrl = (() => {
         try {
@@ -26,7 +25,6 @@
             return target.href;
         } catch (_) { return '/?logout=true#/login'; }
     })();
-    const root = document.documentElement;
     let currentToken = null;
     let verifiedToken = null;
     let checkedAt = 0;
@@ -34,7 +32,6 @@
     let pending = null;
     let stopped = false;
     let timer = null;
-    let block = null;
     let notice = null;
     let lastStatus = null;
     let kycResponseObserved = false;
@@ -83,7 +80,8 @@
         if (!logoutConsumed) {
             logoutConsumed = true;
             try { auth.clear(clearKeys); } catch (_) {}
-            revealTheme();
+            clearKycState();
+            setMenuStatus(null);
             // Let the theme's own logout handler read the query first, then remove it so a later
             // login in this same SPA cannot be cleared by a stale logout flag.
             window.setTimeout(consumeLogoutQuery, 0);
@@ -97,12 +95,6 @@
             || new URLSearchParams(hashSearch()).has('verify');
     }
     function isDashboardRoute() { return ['/', '/dashboard'].includes(hashPath().toLowerCase()); }
-    function wantsDashboard() { return allowDashboard && isDashboardRoute(); }
-    function hideTheme() { root.classList.add('realname-checking'); }
-    function revealTheme() {
-        root.classList.remove('realname-checking');
-        if (block) { block.remove(); block = null; }
-    }
     function whenBody(callback) {
         if (document.body) { callback(); return; }
         document.addEventListener('DOMContentLoaded', callback, { once: true });
@@ -203,10 +195,9 @@
     function logout() {
         stopped = true;
         if (timer) { window.clearInterval(timer); timer = null; }
-        clearNotice();
-        removeMenu();
+        clearKycState();
+        setMenuStatus(null);
         try { auth.clear(clearKeys); } catch (_) { /* The theme logout query still clears its own keys. */ }
-        revealTheme();
         try { window.location.assign(logoutUrl); } catch (_) { window.location.href = logoutUrl; }
     }
     function makeButton(label, className) {
@@ -218,16 +209,16 @@
     }
     function kycNoticeCopy(data) {
         const state = data && data.state;
-        if (state === 'pending') return { title: '实名认证进行中', text: '请在 Didit 完成证件和人脸验证，完成后返回用户中心刷新状态。认证通过前，仪表盘数据保持隐藏。' };
-        if (state === 'review') return { title: '实名认证审核中', text: 'Didit 正在审核本次认证。审核通过前，仪表盘数据保持隐藏。' };
-        if (state === 'declined') return { title: '本次实名认证未通过', text: '你可以重新申请认证。重新认证通过前，仪表盘数据保持隐藏。' };
-        if (state === 'expired' || state === 'abandoned') return { title: '实名认证需要重新开始', text: '本次认证已结束或过期。重新认证通过前，仪表盘数据保持隐藏。' };
+        if (state === 'pending') return { title: '实名认证进行中', text: '请在 Didit 完成证件和人脸验证，然后刷新认证状态。' };
+        if (state === 'review') return { title: '实名认证审核中', text: 'Didit 正在审核本次认证，请稍后查看结果。' };
+        if (state === 'declined') return { title: '实名认证未通过', text: '请在认证页面查看下一步。' };
+        if (state === 'expired' || state === 'abandoned') return { title: '实名认证需要重新开始', text: '本次认证已结束或过期，请前往认证页面。' };
         if (state === 'error') return { title: '暂时无法确认实名认证状态', text: '认证服务暂时不可用。你可以进入认证页面重试，或退出登录。' };
-        return { title: '完成实名认证后继续使用', text: '当前账户尚未完成实名认证，仪表盘数据已隐藏。完成证件与人脸核验后即可查看订阅与账户信息。' };
+        return { title: '此账户需要实名认证', text: '完成认证后即可查看账户数据、购买和使用订阅。' };
     }
     function showNotice(kind, data) {
         whenBody(() => {
-            if (stopped || isLogoutRequest()) return;
+            if (stopped || !tokenNow() || isOAuthCallback() || isLogoutRequest()) return;
             const state = kind === 'unknown' ? 'unknown' : (data && data.state) || 'unverified';
             if (notice && notice.dataset.kind === kind && notice.dataset.state === state) return;
             clearNotice();
@@ -274,29 +265,12 @@
             startErrorObserver();
         });
     }
-    function showFailure() {
-        whenBody(() => {
-            if (stopped || !currentToken || isLogoutRequest()) return;
-            if (isOAuthCallback()) { revealTheme(); return; }
-            hideTheme();
-            if (block) return;
-            block = document.createElement('section');
-            block.className = 'realname-guard-message';
-            block.setAttribute('role', 'alert');
-            const title = document.createElement('h1');
-            title.textContent = '暂时无法读取账户状态';
-            const text = document.createElement('p');
-            text.textContent = '无法读取当前账户状态。你可以稍后重试，或退出登录后切换账户。';
-            const link = document.createElement('a');
-            link.href = verifyUrl; link.textContent = '进入认证页面';
-            const exit = document.createElement('a');
-            exit.href = logoutUrl; exit.textContent = '退出登录';
-            block.append(title, text, link, exit);
-            document.body.append(block);
-        });
+    function showStatusFailure() {
+        setMenuStatus({ verified: false, state: 'unknown' });
+        if (!notice || notice.dataset.kind !== 'required') showNotice('unknown');
     }
     function rewriteDashboardErrors() {
-        if (stopped || !kycResponseObserved || !wantsDashboard() || !tokenNow()) return;
+        if (stopped || !kycResponseObserved || !isDashboardRoute() || !tokenNow()) return;
         for (const error of document.querySelectorAll('.whale-error')) {
             const span = error.querySelector('span');
             if (!span || span.dataset.realnameCorrected === '1' || preKycErrors.has(error)) continue;
@@ -324,12 +298,6 @@
         }
         return token;
     }
-    function goToVerify() {
-        if (isLogoutRequest() || isOAuthCallback()) { revealTheme(); return; }
-        if (wantsDashboard()) { revealTheme(); showNotice('required', lastStatus); return; }
-        hideTheme();
-        window.location.replace(verifyUrl);
-    }
     function markKyc(priorErrors) {
         kycResponseObserved = true;
         // Errors that existed before the actual KYC request must retain their own cause.
@@ -351,33 +319,27 @@
         return !!payload && (payload.code === 'REALNAME_REQUIRED'
             || payload.data?.real_name_required === true || payload.real_name_required === true);
     }
+    function observeRequiredResponse(url, priorErrors) {
+        // An identity bootstrap confirms the requirement, but doesn't explain a dashboard data error.
+        if (!isIdentityBootstrap(url)) markKyc(priorErrors);
+        checkedAt = 0;
+        setMenuStatus({ verified: false, state: lastStatus?.state || 'unverified' });
+        showNotice('required', lastStatus);
+    }
     function handleKycResponse(response, credential, url, priorErrors) {
-        if ((response.status !== 423 && response.status !== 200) || !credential || credential !== tokenNow() || isOAuthCallback() || isLogoutRequest()) return;
+        if (stopped || !credential || credential !== tokenNow() || isOAuthCallback() || isLogoutRequest()) return;
         response.clone().json().then(payload => {
-            if (credential !== tokenNow() || isOAuthCallback() || isLogoutRequest()) return;
+            if (stopped || credential !== tokenNow() || isOAuthCallback() || isLogoutRequest()) return;
             if (!isKycPayload(payload)) { resetKycObservation(); return; }
-            // The minimal identity bootstrap is how the dashboard knows who is logged in; it is
-            // not evidence that a later generic dashboard data error was caused by KYC. Off the
-            // dashboard it still proves the account must be redirected (default-theme login).
-            if (isIdentityBootstrap(url)) {
-                if (wantsDashboard()) { revealTheme(); showNotice('required', lastStatus); }
-                else goToVerify();
-                return;
-            }
-            markKyc(priorErrors);
-            if (wantsDashboard()) { revealTheme(); showNotice('required', lastStatus); }
-            else goToVerify();
+            observeRequiredResponse(url, priorErrors);
         }).catch(() => {});
     }
     async function check(force = false) {
         if (stopped) return;
         if (handleLogoutRequest()) return;
         const token = observeToken();
-        if (!token) { revealTheme(); clearNotice(); setMenuStatus(null); return; }
-        if (!force && token === verifiedToken && Date.now() - checkedAt < 15000) { revealTheme(); return; }
-        if (isOAuthCallback()) { revealTheme(); return; }
-        // A recurring local status read must not blank a dashboard already showing a soft notice.
-        if (!(wantsDashboard() && notice)) hideTheme();
+        if (!token || isOAuthCallback()) { clearKycState(); setMenuStatus(null); return; }
+        if (!force && token === verifiedToken && Date.now() - checkedAt < 15000) return;
         if (pending) return pending;
         const snapshot = generation;
         pending = (async () => {
@@ -390,53 +352,37 @@
                 });
                 if (snapshot !== generation || tokenNow() !== token) return;
                 if (handleLogoutRequest()) return;
-                if (isOAuthCallback()) { revealTheme(); return; }
-                if (response.status === 404) { stopped = true; revealTheme(); clearNotice(); removeMenu(); return; }
+                if (isOAuthCallback()) return;
+                if (response.status === 404) { stopped = true; clearNotice(); setMenuStatus(null); return; }
                 if (response.status === 401 || response.status === 403) {
                     // Authentication failure belongs to the theme; never clear someone else's login.
-                    revealTheme(); setMenuStatus({ verified: false, state: 'unknown' }); return;
+                    clearKycState(); setMenuStatus(null); return;
                 }
                 if (!response.ok) {
-                    setMenuStatus({ verified: false, state: 'unknown' });
-                    if (wantsDashboard()) {
-                        revealTheme();
-                        if (!notice || notice.dataset.kind !== 'required') showNotice('unknown');
-                    } else showFailure();
+                    showStatusFailure();
                     return;
                 }
                 const payload = await response.json();
                 if (snapshot !== generation || tokenNow() !== token) return;
-                if (handleLogoutRequest()) return;
+                if (handleLogoutRequest() || isOAuthCallback()) return;
                 const data = payload && payload.data;
                 if (!data || typeof data.verified !== 'boolean' || typeof data.required !== 'boolean') {
-                    setMenuStatus({ verified: false, state: 'unknown' });
-                    if (wantsDashboard()) {
-                        revealTheme();
-                        if (!notice || notice.dataset.kind !== 'required') showNotice('unknown');
-                    } else showFailure();
+                    showStatusFailure();
                     return;
                 }
                 if (data.verified || data.required === false) {
                     verifiedToken = token; checkedAt = Date.now();
                     setMenuStatus(data.verified ? { verified: true, state: 'verified' } : null);
                     clearKycState();
-                    revealTheme();
-                } else if (wantsDashboard()) {
+                } else {
+                    verifiedToken = null;
                     lastStatus = data;
                     setMenuStatus({ verified: false, state: data.state || 'unverified' });
-                    revealTheme();
                     showNotice('required', data);
-                } else {
-                    setMenuStatus({ verified: false, state: data.state || 'unverified' });
-                    goToVerify();
                 }
             } catch (_) {
                 if (snapshot === generation && tokenNow() === token) {
-                    setMenuStatus({ verified: false, state: 'unknown' });
-                    if (wantsDashboard()) {
-                        revealTheme();
-                        if (!notice || notice.dataset.kind !== 'required') showNotice('unknown');
-                    } else showFailure();
+                    showStatusFailure();
                 }
             } finally {
                 window.clearTimeout(timeout);
@@ -476,21 +422,14 @@
                     if (credential === tokenNow()) resetKycObservation();
                 }, { once: true });
                 this.addEventListener('load', function () {
-                    if (![200, 423].includes(this.status) || credential !== tokenNow() || isOAuthCallback() || isLogoutRequest()) {
+                    if (stopped || ![200, 423].includes(this.status) || credential !== tokenNow() || isOAuthCallback() || isLogoutRequest()) {
                         if (![200, 423].includes(this.status) && credential === tokenNow()) resetKycObservation();
                         return;
                     }
                     try {
                         const data = this.responseType === 'json' ? this.response : JSON.parse(this.responseText);
                         if (!isKycPayload(data)) { resetKycObservation(); return; }
-                        if (isIdentityBootstrap(this.__realnameUrl)) {
-                            if (wantsDashboard()) { revealTheme(); showNotice('required', lastStatus); }
-                            else goToVerify();
-                            return;
-                        }
-                        markKyc(priorErrors);
-                        if (wantsDashboard()) { revealTheme(); showNotice('required', lastStatus); }
-                        else goToVerify();
+                        observeRequiredResponse(this.__realnameUrl, priorErrors);
                     } catch (_) {}
                 }, { once: true });
             }
@@ -515,7 +454,6 @@
         });
     };
 
-    if (tokenNow() && !isOAuthCallback() && !isLogoutRequest()) hideTheme();
     window.addEventListener('hashchange', () => check());
     window.addEventListener('storage', event => { if (!event.key || keys.includes(event.key) || event.key === 'token') check(true); });
     document.addEventListener('visibilitychange', () => {
@@ -528,9 +466,6 @@
         timer = window.setInterval(() => check(), pollInterval);
     }
     if (!isLogoutRequest()) { check(true); startTimer(); }
-    else {
-        handleLogoutRequest();
-        revealTheme();
-    }
+    else handleLogoutRequest();
     startMenuObserver();
 }(window, document));

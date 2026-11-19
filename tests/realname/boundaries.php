@@ -47,7 +47,8 @@ namespace {
     }
     $user = User::create(['id' => 1, 'token' => 'fictional-subscription-token', 'telegram_id' => 123]);
     $approved = User::create(['id' => 2, 'token' => 'approved-subscription-token', 'telegram_id' => 456]);
-    DB::table(Verification::TABLE)->insert(['user_id' => 2, 'session_id' => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+    Runtime::verification()->setRequired($user->id, true, '测试要求实名');
+    DB::table(Verification::TABLE)->insert(['user_id' => 2, 'verification_required' => true, 'session_id' => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
         'vendor_data' => str_repeat('a', 64), 'workflow_id' => $settings['workflow_id'], 'status' => 'Approved',
         'verified_at' => time(), 'last_checked_at' => time(), 'created_at' => time(), 'updated_at' => time()]);
     function telegramMessage(string $command, int $chatId = 123, array $args = []): object {

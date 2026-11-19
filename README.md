@@ -1,6 +1,6 @@
 # Xboard 插件
 
-面向 Xboard 官方插件系统的四个独立功能插件，可按需安装，不需要一次启用全部插件。本仓库不包含完整 Xboard，也不修改 Xboard 核心或主题源码。
+面向 Xboard 官方插件系统的五个功能插件，可按需安装，不需要一次启用全部插件。本仓库不包含完整 Xboard，也不修改 Xboard 核心或主题源码。
 
 本项目按**私有仓库、专有软件**方式维护；本次发布中自有且有权重新许可的代码适用 [LICENSE](LICENSE)。第三方代码、图标及商标保留各自权利和许可，详见 [第三方声明](THIRD_PARTY_NOTICES.md)。历史版本已经合法授予的 MIT 权利不会因本次版本或许可调整而被撤销。
 
@@ -11,17 +11,18 @@
 | 订阅展示页 / `SubscriptionPage` | **1.0.14** | 浏览器打开原订阅链接时显示套餐、流量、到期时间、导入按钮和本地二维码；客户端仍走原订阅生成流程 | PHP 8.2+、官方订阅钩子与 `intercept()`、Xboard 自带 BaconQrCode 2.x | [安装、配置与协议说明](SubscriptionPage/README.md) |
 | Telegram 每日签到 / `TelegramCheckin` | **1.0.1** | 扩展官方 Bot，提供账户查询和每日签到送流量 | **官方 Telegram 插件持续启用**，Bot Token / webhook / 绑定已可用，具备数据库迁移权限 | [安装与奖励规则](TelegramCheckin/README.md) |
 | 续费账单与收据 / `RenewalBilling` | **1.0.1** | 生成续费账单、邮件提醒及付款收据，付款仍交给 Xboard | 可访问的 HTTPS `app_url`、SMTP、定时调度、`send_email` 队列、数据库迁移权限 | [安装、账单与邮件要求](RenewalBilling/README.md) |
-| Didit 实名认证 / `RealNameVerify` | **1.0.5（管理路由修复 + 仪表盘实名入口）** | 未认证账户不能读取真实数据；支持仪表盘实名提示/退出登录、用户菜单「实名认证」状态入口；在 Xboard 原插件后台管理认证用户（姓名、身份编码、人工通过/撤销/重置）与运行状态（Sandbox、同步队列、配置检查） | **仅 HTTP 节点同步**；Didit v3 live 应用、证件 / 活体 / 人证比对工作流、API Key、Webhook Secret、同源 HTTPS 用户中心、调度及数据库迁移权限 | [上线限制与完整配置](RealNameVerify/README.md) |
+| Didit 实名认证 / `RealNameVerify` | **1.2.0** | 按用户设置实名要求；可与订阅拦截插件联动。 | **仅 HTTP 节点同步**，需要 Didit v3 live 工作流、API Key、Webhook Secret、同源 HTTPS 用户中心、调度及数据库迁移权限 | [上线限制与完整配置](RealNameVerify/README.md) |
+| 订阅拦截与引导 / `SubscriptionGuard` | **1.0.0** | 套餐到期、流量用尽或未完成必需实名时，只下发无效 SS 提示节点；浏览器打开订阅链接时跳转到指定页面。 | 官方订阅钩子与 `protocols.manager`；实名联动需要 RealNameVerify 1.2.0+ | [安装与客户端兼容范围](SubscriptionGuard/README.md) |
 
-RealNameVerify 1.0.5 修复后台管理 API 在动态 `secure_path` 下的 404，并在仪表盘用户菜单增加「实名认证」状态入口；管理功能与 1.0.4 的仪表盘软引导继续保留。其他三个插件版本沿用此前许可、文档与发布整理。旧版 Xboard、缺少相应插件钩子的版本及第三方分支，均需按各插件文档在实际站点验收，不能仅凭版本号判断兼容。
+旧版 Xboard、缺少相应插件钩子的版本及第三方分支，均需按各插件文档在实际站点验收。
 
 ### 实名认证：启用前必须处理的限制
 
-> **RealNameVerify 1.0.5 仅支持 HTTP 节点同步，不支持 Xboard WebSocket 节点模式。** 启用前必须停止旧 `ws-server` daemon，并关闭 Supervisor / systemd / Docker 重启策略等自动拉起，让节点改用 HTTP 同步。插件加载后会拒绝新的 WS 启动、重启和 reload，但无法追溯控制从未加载插件的既有 daemon。依赖 WS 的站点不要启用此包。
+> **RealNameVerify 仅支持 HTTP 节点同步，不支持 Xboard WebSocket 节点模式。** 启用前必须停止旧 `ws-server` daemon，并关闭 Supervisor / systemd / Docker 重启策略等自动拉起，让节点改用 HTTP 同步。插件加载后会拒绝新的 WS 启动、重启和 reload，但无法追溯控制从未加载插件的既有 daemon。依赖 WS 的站点不要启用此包。
 >
-> **门禁会影响全部已有用户，不会自动豁免老用户、已有套餐或管理员自己的用户中心账户。** 请先在独立测试站配置 Didit、确认引导和服务端门禁，再安排启用时间并通知用户。HTTP 节点授权变更要等节点下次同步，不保证立即断开已有连接。
+> **升级到 1.1.0 后，既有和新注册账户默认无需实名。** 管理员可在「认证用户」逐个设置要求。HTTP 节点授权在节点下次同步时更新。
 
-安装 RealNameVerify 后，其他三个插件的相关用户入口也受认证门禁约束；`raw=1`、已有订阅 token、Telegram 绑定或签名账单链接都不能作为绕过方式。完整拦截范围、主题兼容、回调验签、隐私及故障恢复见 [RealNameVerify/README.md](RealNameVerify/README.md)。
+对被要求实名的账户，订阅、Telegram 和签名账单等相关入口均检查认证状态。完整拦截范围、主题兼容、回调验签、隐私及故障恢复见 [RealNameVerify/README.md](RealNameVerify/README.md)。
 
 ## 下载安装包
 
@@ -34,9 +35,10 @@ RealNameVerify 1.0.5 修复后台管理 API 在动态 `secure_path` 下的 404�
 | `SubscriptionPage-1.0.14.zip` | `SubscriptionPage-1.0.14.zip.sha256` |
 | `TelegramCheckin-1.0.1.zip` | `TelegramCheckin-1.0.1.zip.sha256` |
 | `RenewalBilling-1.0.1.zip` | `RenewalBilling-1.0.1.zip.sha256` |
-| `RealNameVerify-1.0.5.zip` | `RealNameVerify-1.0.5.zip.sha256` |
+| `RealNameVerify-1.2.0.zip` | `RealNameVerify-1.2.0.zip.sha256` |
+| `SubscriptionGuard-1.0.0.zip` | `SubscriptionGuard-1.0.0.zip.sha256` |
 
-RealNameVerify 1.0.5 修复后台管理 API 的动态 `secure_path` 路由并增加仪表盘实名状态入口；1.0.4 的仪表盘软引导、认证用户与运行状态管理（含一条只加列迁移）及加密身份快照继续保留。可从本仓库最新插件合集 Release 下载当前安装包；1.0.2/1.0.3 的能力保留，已发布的安装包与标签不覆盖。
+最新版合集发布页应同时提供全部插件 ZIP 和各自的校验文件。尚未发布的版本可按[本地打包](#本地打包)说明生成。实名插件从 1.1.0 升级到 1.2.0 不增加迁移；从更旧版本升级仍需执行此前的迁移。
 
 **上传的是这些单插件安装包，不是 GitHub 自动提供的 `Source code (zip)` / `Source code (tar.gz)`。** 自动源码归档包含整个开发仓库，不是 Xboard 后台可直接安装的插件包。
 
@@ -60,8 +62,9 @@ sha256sum -c SubscriptionPage-1.0.14.zip.sha256
    | `plugins/TelegramCheckin/` | `telegram_checkin` |
    | `plugins/RenewalBilling/` | `renewal_billing` |
    | `plugins/RealNameVerify/` | `real_name_verify` |
+   | `plugins/SubscriptionGuard/` | `subscription_guard` |
 
-4. **检查迁移和配置。** SubscriptionPage 不需要数据库迁移；其余三个插件有自己的迁移，需由 Xboard 插件安装 / 升级流程执行并具备数据库权限。确认迁移成功后再启用，失败时查看站点日志，不要手工猜测建表。TelegramCheckin 保存签到流水；RenewalBilling 保存账单、收据、投递状态并安装邮件模板；RealNameVerify 保存认证状态。
+4. **检查迁移和配置。** SubscriptionPage 和 SubscriptionGuard 不需要数据库迁移；其余三个插件有自己的迁移，需由 Xboard 插件安装 / 升级流程执行并具备数据库权限。确认迁移成功后再启用，失败时查看站点日志，不要手工猜测建表。TelegramCheckin 保存签到流水；RenewalBilling 保存账单、收据、投递状态并安装邮件模板；RealNameVerify 保存认证状态。
 5. **重载工作进程。** 按站点已有部署方式重载 PHP / PHP-FPM / Octane 以及相关队列 / Horizon 工作进程，确保新文件和插件钩子被加载。RealNameVerify 启用前未加载插件的旧 worker 不能靠配置刷新自动补上门禁；不要重新启动已停用的 WS daemon。账单与实名插件还要求 Xboard 定时调度持续正常运行。
 6. **清理缓存并做站点验收。** 不要在 CDN / 反向代理强制缓存订阅路径、`/billing/`、认证页或认证 API；实名主题引导还需要清除已有用户中心根 HTML 缓存。用受控测试账户检查浏览器、实际订阅客户端、Bot 私聊、邮件链接及相关门禁，再按业务流程上线。
 
@@ -104,13 +107,13 @@ npm ci
 
 ### PHP 与 JavaScript 测试
 
-运行全部四个插件的 PHP 测试：
+运行全部五个插件的 PHP 测试：
 
 ```bash
 composer test:all
 ```
 
-`test:all` 分别启动四个独立 PHP 插件测试入口，避免各插件的模型 / 类替身互相污染，并运行 `test:package` 的隔离打包回归；实名认证运行器还会把自己的九套测试分进程执行。也可单独运行：
+`test:all` 分别启动五个独立 PHP 插件测试入口，避免各插件的模型 / 类替身互相污染，并运行 `test:package` 的隔离打包回归；实名认证运行器还会把自己的九套测试分进程执行。也可单独运行：
 
 ```bash
 composer test:subscription
@@ -126,6 +129,10 @@ composer test:billing
 
 ```bash
 composer test:realname
+```
+
+```bash
+composer test:subscription-guard
 ```
 
 ```bash
@@ -208,6 +215,10 @@ php tools/package.php RenewalBilling
 
 ```bash
 php tools/package.php RealNameVerify
+```
+
+```bash
+php tools/package.php SubscriptionGuard
 ```
 
 输出目录为 `dist/`，文件名包含对应 `config.json` 的版本号；省略插件参数时默认打包 SubscriptionPage。安装包按单插件目录组织，包含所需运行文件、许可证和相关第三方声明，不打包开发依赖与测试工具。构建会核对完整清单及文件内容，已有版本内容不同时不会静默覆盖。生成安装包不代表已通过真实站点验收。

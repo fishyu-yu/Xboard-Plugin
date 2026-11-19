@@ -11,10 +11,9 @@ const token = 'Bearer onboarding-fixture-token';
 const genericError = '账户信息暂时无法加载，请检查网络后重试。';
 const kycError = '未完成实名认证，账户数据已隐藏。完成认证后即可查看。';
 
-function pageHtml(allowDashboard) {
+function pageHtml() {
     const bindings = ` data-api-base="/api/v1/real-name-verify" data-verify-url="/real-name-verify"`
         + ` data-token-keys='["auth_data"]' data-read-cookie="0" data-read-window="0"`
-        + ` data-allow-dashboard="${allowDashboard ? '1' : '0'}"`
         + ` data-clear-keys='["token","auth_data","cookie_auth_data","userInfo","is_admin","vuex","user","auth","VUE_NAIVE_ACCESS_TOKEN"]'`;
     return '<!doctype html><html><head><meta charset="utf-8">'
         + '<style>' + guardCss + '</style>'
@@ -52,7 +51,7 @@ async function fixture(browser, origin, options = {}) {
         if (target.pathname === '/real-name-verify') {
             return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><h1 id="verify-shell">KYC fixture</h1></body></html>' });
         }
-        return route.fulfill({ contentType: 'text/html', body: pageHtml(options.allowDashboard !== false) });
+        return route.fulfill({ contentType: 'text/html', body: pageHtml() });
     });
     return { context, hits };
 }
@@ -218,22 +217,36 @@ module.exports = async function onboarding(browser, base) {
         await page.goto(origin + '/#/dashboard');
         await page.locator('.realname-dashboard-notice').waitFor();
         await page.locator('.realname-dashboard-exit').click();
-        await page.waitForURL(url => url.hash === '#/login');
+        await page.waitForURL(origin + '/#/login');
         check(new URL(page.url()).searchParams.get('logout'), null, 'logout query is consumed after one handling');
         check(page.url().includes('/real-name-verify'), false, 'notice logout does not force an unverified user into verification');
         check(await page.evaluate(() => localStorage.getItem('auth_data')), null, 'notice logout clears the stored credential');
     } finally { await exit.context.close(); }
 
-    // Redirect mode remains available: allow_dashboard=0 keeps the original mandatory redirect.
-    const redirect = await fixture(browser, origin, { allowDashboard: false });
+    // Toggle a live account from exempt to required and back, including a restricted API response on a secondary page.
+    const policy = { data: { required: false, verified: false, state: 'unverified' } };
+    const dynamic = await fixture(browser, origin, {
+        status: policy, subscribe: route => route.fulfill({ status: 423, json: { code: 'REALNAME_REQUIRED' } }),
+    });
     try {
-        await seed(redirect.context);
-        const page = await redirect.context.newPage();
-        await page.goto(origin + '/#/dashboard').catch(() => {});
-        await page.waitForURL(origin + '/real-name-verify');
-        check(page.url(), origin + '/real-name-verify', 'redirect mode still sends an unverified dashboard visit to verification');
-        check(await page.locator('.realname-dashboard-notice').count(), 0, 'redirect mode never renders the soft dashboard notice');
-    } finally { await redirect.context.close(); }
+        await seed(dynamic.context);
+        const page = await dynamic.context.newPage();
+        await Promise.all([
+            page.waitForResponse(response => response.url().endsWith('/real-name-verify/status')),
+            page.goto(origin + '/#/profile'),
+        ]);
+        await settle(page);
+        check(await page.locator('.realname-dashboard-notice').count(), 0, 'exempt account stays on any theme page without a notice');
+        policy.data.required = true;
+        await page.evaluate(value => fetch('/api/v1/user/getSubscribe', { headers: { Authorization: value } }), token);
+        await page.locator('.realname-dashboard-primary').waitFor();
+        check(page.url(), origin + '/#/profile', 'an explicit KYC denial offers authentication without redirecting the active page');
+        policy.data.required = false;
+        await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'auth_data' })));
+        await page.locator('.realname-dashboard-notice').waitFor({ state: 'detached' });
+        await page.locator('[data-realname-menu]').waitFor({ state: 'detached' });
+        check(await page.locator('[data-realname-menu]').count(), 0, 'exemption clears the active account notice and badge');
+    } finally { await dynamic.context.close(); }
 
     // A logout URL is handled once; it is never redirected and cannot clear a later login.
     const logout = await fixture(browser, origin, { status: { data: { required: true, verified: true } } });
@@ -251,7 +264,7 @@ module.exports = async function onboarding(browser, base) {
             localStorage.setItem('auth_data', value);
             window.dispatchEvent(new StorageEvent('storage', { key: 'auth_data' }));
         }, token);
-        await page.waitForFunction(() => !document.documentElement.classList.contains('realname-checking'));
+        await page.locator('[data-realname-menu]').waitFor();
         check(await page.evaluate(() => localStorage.getItem('auth_data')), token, 'a later login is not cleared by the consumed logout URL');
         check(logout.hits.status > 0, true, 'later login receives a fresh status check');
         await page.goto(origin + '/?logout=true#/login?logout=true', { waitUntil: 'domcontentloaded' }).catch(() => {});

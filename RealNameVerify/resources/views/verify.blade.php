@@ -15,6 +15,9 @@
         <symbol id="icon-identity" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"></rect><circle cx="8.5" cy="10" r="1.7"></circle><path d="M5.8 15c.5-2.3 4.9-2.3 5.4 0M14 9h4m-4 4h4"></path></symbol>
         <symbol id="icon-face" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3M8 9v2m8-2v2m-8 4c2 2 6 2 8 0"></path></symbol>
         <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"></path></symbol>
+        <symbol id="icon-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"></path></symbol>
+        <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></symbol>
+        <symbol id="icon-link" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"></path></symbol>
         <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"></path></symbol>
         <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6"></path></symbol>
         <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"></path></symbol>
@@ -27,11 +30,22 @@
 
     <header class="portal-header">
         <div class="portal-header-inner">
-            <div class="brand" aria-label="{{ $brand }}">
+            <a class="brand" href="/#/dashboard" aria-label="{{ $brand }} 仪表盘">
                 <span class="brand-mark" aria-hidden="true">{!! $brandSvg !!}@if($logo)<img id="brand-logo" src="{{ $logo }}" alt="" referrerpolicy="no-referrer">@endif</span>
                 <span>{{ $brand }}</span>
-            </div>
-            <span class="portal-current" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-identity"></use></svg>实名认证</span>
+            </a>
+            <details class="portal-navigation" id="portal-navigation">
+                <summary class="portal-menu-button">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg>
+                    <span>菜单</span>
+                    <svg class="icon portal-menu-chevron" aria-hidden="true"><use href="#icon-down"></use></svg>
+                </summary>
+                <nav class="portal-menu" aria-label="用户中心导航">
+                    @foreach($navigation as $href => $label)
+                        <a href="{{ $href }}"><span>{{ $label }}</span><svg class="icon" aria-hidden="true"><use href="#icon-link"></use></svg></a>
+                    @endforeach
+                </nav>
+            </details>
             <div class="header-actions">
                 <div class="appearance-control">
                     <button class="icon-button theme-toggle" id="theme-toggle" type="button" aria-label="外观：跟随系统" aria-haspopup="menu" aria-controls="appearance-menu" aria-expanded="false" hidden>
@@ -57,7 +71,6 @@
         <div class="page-heading">
             <p class="breadcrumb"><span>账户服务</span><svg class="icon" aria-hidden="true"><use href="#icon-chevron"></use></svg><span aria-current="page">实名认证</span></p>
             <h1 id="page-title">实名认证</h1>
-            <p class="page-intro">完成身份核验后，即可购买订阅并使用账户服务。</p>
         </div>
 
         <div class="verification-layout">

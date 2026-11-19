@@ -1,9 +1,9 @@
 {
   "name": "Didit 实名认证",
   "code": "real_name_verify",
-  "version": "1.0.5",
+  "version": "1.2.0",
   "type": "feature",
-  "description": "Didit 实名认证；未认证不能购买或使用其他用户功能。支持仪表盘内实名提示与退出登录；v1 仅支持 HTTP 节点同步，启用前必须停用 ws-server；请先阅读安装说明。",
+  "description": "在后台按用户设置 Didit 实名认证要求。默认无需认证。仅支持 HTTP 节点同步，启用前请阅读安装说明。",
   "author": "Xboard Plugin",
   "require": { "xboard": ">=1.0.0" },
   "config": {
@@ -32,12 +32,8 @@
       "description": "可选 HTTPS 链接。认证页面会在用户同意并跳转 Didit 前展示。请说明第三方处理与数据保留政策。"
     },
     "theme_guard_enabled": {
-      "type": "boolean", "default": true, "label": "自动引导用户进入认证页",
-      "description": "在用户中心 HTML 中注入同源引导脚本。关闭只影响页面引导，不会关闭服务端认证拦截。"
-    },
-    "allow_dashboard": {
-      "type": "boolean", "default": true, "label": "未实名时允许进入仪表盘",
-      "description": "开启后，未实名用户可以进入仪表盘看到实名提示和退出登录入口，但真实账户数据仍由服务端拦截；其他用户页面仍会跳转认证页。关闭则恢复所有页面强制跳转。"
+      "type": "boolean", "default": true, "label": "在用户中心显示实名提示",
+      "description": "向需要认证的账户显示提示及认证入口。关闭提示后，已设置的服务端实名要求仍生效。"
     },
     "accept_sandbox_approvals": {
       "type": "boolean", "default": false, "label": "接受 Didit Sandbox 通过（仅测试）",
@@ -47,7 +43,7 @@
   "admin_menus": [
     {
       "id": "verify-users", "title": "认证用户", "path": "users", "icon": "users", "label": "KYC",
-      "description": "查看加密保存的姓名与身份编码，并调整认证状态。"
+      "description": "查找任意用户、设置实名要求和管理认证记录。"
     },
     {
       "id": "runtime-status", "title": "运行状态", "path": "runtime", "icon": "shield", "label": "",
@@ -58,7 +54,7 @@
     "users": {
       "version": 1,
       "title": "认证用户",
-      "description": "姓名与身份编码来自 Didit decision，使用 APP_KEY 加密保存；本页与接口响应均禁止缓存。人工操作只改变本地放行，不改写 Didit 原始状态。",
+      "description": "输入邮箱或用户 ID 查找账户。点击编辑，选择「要求实名」或「取消实名要求」。默认无需认证。",
       "id_field": "user_id",
       "api": {
         "list": "/plugin/real-name-verify/users/fetch",
@@ -67,6 +63,13 @@
       "columns": [
         { "key": "user_id", "title": "用户 ID", "type": "number", "sortable": true, "width": 80 },
         { "key": "email", "title": "邮箱", "type": "string", "searchable": true },
+        {
+          "key": "verification_required", "title": "实名要求", "type": "tag", "sortable": true,
+          "options": [
+            { "value": "required", "label": "要求实名", "variant": "secondary" },
+            { "value": "exempt", "label": "无需实名", "variant": "outline" }
+          ]
+        },
         { "key": "name", "title": "姓名", "type": "string" },
         { "key": "id_number", "title": "身份编码", "type": "string" },
         { "key": "id_summary", "title": "证件 / 国家", "type": "string" },
@@ -90,6 +93,7 @@
         {
           "key": "effective", "title": "本地放行", "type": "tag",
           "options": [
+            { "value": "exempt", "label": "无需认证", "variant": "outline" },
             { "value": "approved", "label": "已放行", "variant": "default" },
             { "value": "manual_approved", "label": "人工放行", "variant": "default" },
             { "value": "pending", "label": "待确认", "variant": "secondary" },
@@ -124,6 +128,8 @@
         {
           "key": "last_admin_action", "title": "最近管理操作", "type": "tag",
           "options": [
+            { "value": "require", "label": "要求实名", "variant": "secondary" },
+            { "value": "exempt", "label": "取消实名要求", "variant": "outline" },
             { "value": "approve", "label": "人工通过", "variant": "default" },
             { "value": "revoke", "label": "人工撤销", "variant": "destructive" },
             { "value": "restore", "label": "恢复自动", "variant": "secondary" },
@@ -136,18 +142,20 @@
       "form": {
         "action": {
           "type": "select", "label": "管理操作", "value": "none",
-          "description": "人工通过/撤销只改变本地放行；恢复自动判定清除人工覆盖；重置会话会删除会话关联与身份快照并要求重新认证。存在人工状态时用户不能新建认证会话，需先恢复自动判定。",
+          "description": "实名要求可随时开关，已有认证结果会保留。人工通过/撤销只改变判定结果；存在人工状态时，需先恢复自动判定才能新建认证会话。",
           "options": [
             { "value": "none", "label": "不修改" },
+            { "value": "require", "label": "要求实名" },
+            { "value": "exempt", "label": "取消实名要求" },
             { "value": "approve", "label": "人工通过" },
             { "value": "revoke", "label": "撤销认证" },
             { "value": "restore", "label": "恢复自动判定" },
-            { "value": "reset", "label": "重置会话并要求重新认证" }
+            { "value": "reset", "label": "重置会话及身份快照" }
           ]
         },
         "reason": {
           "type": "text", "label": "原因 / 备注",
-          "description": "人工通过、撤销、恢复或重置时必须填写（2–190 字），会记录到该用户记录并写入站点日志。"
+          "description": "修改实名要求或认证状态时填写原因（2–190 字）。"
         }
       },
       "actions": { "create": false, "edit": true, "delete": false }
@@ -172,12 +180,8 @@
           "description": "把现有会话标记为到期，由下一轮 realname:sync 调度处理；本请求不等待 Didit。"
         },
         "theme_guard_enabled": {
-          "type": "boolean", "label": "自动引导用户进入认证页", "value": true,
-          "description": "只影响用户中心 HTML 的引导脚本，不关闭服务端拦截。"
-        },
-        "allow_dashboard": {
-          "type": "boolean", "label": "未实名时允许进入仪表盘", "value": true,
-          "description": "真实账户数据仍由服务端拦截；关闭则所有页面强制跳转认证页。"
+          "type": "boolean", "label": "在用户中心显示实名提示", "value": true,
+          "description": "关闭提示后，已设置的服务端实名要求仍生效。"
         },
         "accept_sandbox_approvals": {
           "type": "boolean", "label": "接受 Sandbox 通过（仅测试）", "value": false,

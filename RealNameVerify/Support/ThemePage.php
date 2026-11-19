@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plugin\RealNameVerify\Support;
 
-/** Public appearance metadata only. Never forward the theme's complete configuration to the page. */
+/** Public appearance metadata and fixed user-center routes for the authentication shell. */
 final class ThemePage
 {
     public static function make(): array
@@ -12,7 +12,8 @@ final class ThemePage
         $theme = admin_setting('frontend_theme', 'Xboard');
         $theme = is_string($theme) ? $theme : 'Xboard';
         $saved = [];
-        if (str_contains(strtolower($theme), 'whale') || str_contains(strtolower($theme), 'ez-theme')) {
+        $isWhale = str_contains(strtolower($theme), 'whale') || str_contains(strtolower($theme), 'ez-theme');
+        if ($isWhale) {
             $value = admin_setting('theme_' . $theme, []);
             if (is_string($value)) {
                 try { $value = json_decode($value, true, 64, JSON_THROW_ON_ERROR); }
@@ -28,6 +29,15 @@ final class ThemePage
             'logo' => $logo,
             'appearance' => in_array($appearance, ['light', 'dark'], true) ? $appearance : 'system',
             'imageSources' => self::imageSources($logo),
+            'navigation' => ['/#/dashboard' => '仪表盘'] + ($isWhale ? [
+                '/#/shop' => '套餐订阅',
+                '/#/docs' => '使用文档',
+                '/#/orders' => '我的订单',
+                '/#/nodes' => '节点状态',
+                '/#/tickets' => '客户支持',
+                '/#/invite' => '邀请有礼',
+                '/#/profile' => '账户设置',
+            ] : []),
         ];
     }
 

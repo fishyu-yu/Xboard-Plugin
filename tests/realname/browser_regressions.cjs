@@ -92,13 +92,16 @@ module.exports = async function regressions(browser) {
             return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><script>' + authSource + '</script><script data-realname-guard>' + guardSource + '</script></head><body><h1>Router fixture</h1></body></html>' });
         });
         const page = await info.newPage();
-        await page.goto(origin + '/#/login');
-        await page.waitForFunction(() => !document.documentElement.classList.contains('realname-checking'));
+        await Promise.all([
+            page.waitForResponse(response => response.url().endsWith('/real-name-verify/status')),
+            page.goto(origin + '/#/login'),
+        ]);
         await page.evaluate(token => {
             const xhr = new XMLHttpRequest(); xhr.open('GET', '/api/v1/user/info');
             xhr.setRequestHeader('Authorization', token); xhr.send();
         }, accountA);
-        await page.waitForURL(origin + '/real-name-verify');
+        await page.locator('.realname-dashboard-primary').waitFor();
+        assert.equal(page.url(), origin + '/#/login', 'minimal info shows a path to KYC without redirecting the router');
         checks++;
     } finally { await info.close(); }
     return checks;

@@ -125,6 +125,17 @@ function dispatchRealname(string $path, string $method = 'GET', ?User $user = nu
     return app('router')->dispatch(realnameRequest($path, $method, $data, $user, $headers));
 }
 
+$service = Runtime::verification();
+expectRealname(dispatchRealname('/api/v1/user/order/save', 'POST', $unverified)->getStatusCode() === 200
+    && dispatchRealname('/api/v1/client/app/getConfig?token=pending-subscription-token')->getStatusCode() === 200,
+    'account without a record starts with ordinary user and client access');
+$response = dispatchRealname(Runtime::API . '/session', 'POST', $unverified, ['consent' => true]);
+expectRealname($response->getStatusCode() === 200 && json_decode($response->getContent(), true)['data']['required'] === false
+    && !DB::table(Verification::TABLE)->where('user_id', $unverified->id)->exists(),
+    'exempt account cannot create a Didit session or a local record');
+$service->setRequired($unverified->id, true, '测试要求实名');
+$service->setRequired($admin->id, true, '测试要求实名');
+
 foreach ($routes as $method => $paths) {
     foreach ($paths as $path) {
         $before = $effects;
@@ -159,7 +170,7 @@ expectRealname($router->getMiddleware()['client'] === FixtureClientMiddleware::c
 expectRealname(count(array_keys(app('events')->getRawListeners()[\Illuminate\Routing\Events\RouteMatched::class], \Plugin\RealNameVerify\Support\AttachClientGate::class, true)) === 1, 'route listener is deduplicated across repeated plugin initialization');
 
 DB::table(Verification::TABLE)->insert([
-    'user_id' => $verified->id, 'session_id' => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+    'user_id' => $verified->id, 'verification_required' => true, 'session_id' => 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
     'vendor_data' => str_repeat('a', 64), 'workflow_id' => $settings['workflow_id'], 'status' => 'Approved',
     'session_url' => Crypt::encryptString('https://verify.didit.me/session/fixture-session'),
     'verified_at' => time() - 20, 'last_checked_at' => time() - 10,
@@ -206,11 +217,16 @@ HookManager::call('client.subscribe.before');
 expectRealname($lateHookReached, 'verified subscriptions retain their original generation flow');
 $nodes = collect([(object) ['id' => 1, 'uuid' => 'pending-uuid'], (object) ['id' => 2, 'uuid' => 'approved-uuid']]);
 expectRealname($plugin->verifiedNodeUsers($nodes)->pluck('id')->all() === [2], 'node synchronization excludes unverified UUIDs with a batch check');
+$service->setRequired($unverified->id, false, '测试取消要求');
+expectRealname(dispatchRealname('/api/v1/user/order/save', 'POST', $unverified)->getStatusCode() === 200
+    && dispatchRealname('/s/pending-subscription-token')->getStatusCode() === 200
+    && $plugin->verifiedNodeUsers($nodes)->pluck('id')->all() === [1, 2], 'cancelled requirement restores purchase, subscription and node authorization');
+$service->setRequired($unverified->id, true, '测试恢复要求');
 
 $response = dispatchRealname('/');
 $html = $response->getContent();
 expectRealname(strpos($html, 'data-realname-guard') < strpos($html, 'window.fixtureTheme'), 'theme bridge loads before theme bootstrap');
-expectRealname(substr_count($html, 'data-realname-guard') === 1 && str_contains($html, '/guard.css'), 'theme bridge and anti-flash stylesheet are injected once');
+expectRealname(substr_count($html, 'data-realname-guard') === 1 && str_contains($html, '/guard.css'), 'theme bridge and notice stylesheet are injected once');
 expectRealname(str_contains((string) $response->headers->get('Cache-Control'), 'no-store'), 'injected user-center root is not publicly cacheable');
 expectRealname(!str_contains(dispatchRealname('/unrelated')->getContent(), 'data-realname-guard'), 'unrelated web pages are not rewritten');
 $response = dispatchRealname(Runtime::PAGE . '?status=Approved&verificationSessionId=attacker-chosen');
@@ -234,7 +250,11 @@ $plugin->setConfig([]);
 fixtureEnableRealname($plugin);
 expectRealname(dispatchRealname('/api/v1/user/order/save', 'POST', $unverified)->getStatusCode() === 503, 'missing credentials fail closed for purchases');
 $response = dispatchRealname('/api/v1/user/info', 'GET', $unverified);
-expectRealname($response->getStatusCode() === 200 && str_contains($response->getContent(), 'real_name_required'), 'misconfiguration never makes the theme discard a valid identity bootstrap');
+expectRealname($response->getStatusCode() === 200 && json_decode($response->getContent(), true)['data']['real_name_required'] === false,
+    'misconfiguration preserves the valid identity bootstrap without declaring a KYC failure');
+$service->setRequired($unverified->id, false, '测试取消要求');
+expectRealname(dispatchRealname('/api/v1/user/order/save', 'POST', $unverified)->getStatusCode() === 200,
+    'exempt purchase does not depend on Didit credentials');
 $plugin->setConfig($settings);
 fixtureEnableRealname($plugin);
 $router->middleware(['api', 'user'])->post('api/v1/user/core-error', function () { throw new LogicException('fixture core error'); });

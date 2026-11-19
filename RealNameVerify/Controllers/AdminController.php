@@ -27,7 +27,8 @@ use Plugin\RealNameVerify\Support\VerificationException;
 final class AdminController extends Controller
 {
     private const SORTABLE = [
-        'user_id' => 'r.user_id',
+        'user_id' => 'u.id',
+        'verification_required' => 'r.verification_required',
         'status' => 'r.status',
         'verified_at' => 'r.verified_at',
         'updated_at' => 'r.updated_at',
@@ -50,7 +51,7 @@ final class AdminController extends Controller
             $action = is_string($action) ? $action : '';
             $reason = $request->input('reason', '');
             $reason = is_string($reason) ? $reason : '';
-            if (!in_array($action, ['none', 'approve', 'revoke', 'restore', 'reset'], true)) {
+            if (!in_array($action, ['none', 'require', 'exempt', 'approve', 'revoke', 'restore', 'reset'], true)) {
                 throw new VerificationException('未知的管理操作。', 422, 'REALNAME_ADMIN_INVALID');
             }
             if ($action !== 'none' && mb_strlen(trim($reason)) < 2) {
@@ -59,6 +60,10 @@ final class AdminController extends Controller
             $operatorId = (int) $operator->getKey();
             switch ($action) {
                 case 'none':
+                    break;
+                case 'require':
+                case 'exempt':
+                    $verification->setRequired($userId, $action === 'require', $reason);
                     break;
                 case 'approve':
                     $verification->setManualStatus($userId, 'approved', $reason, $operatorId);
@@ -72,8 +77,6 @@ final class AdminController extends Controller
                 case 'reset':
                     $verification->adminReset($userId, $reason, $operatorId);
                     break;
-                default:
-                    throw new VerificationException('未知的管理操作。', 422, 'REALNAME_ADMIN_INVALID');
             }
             if ($action !== 'none') {
                 try {
@@ -103,7 +106,7 @@ final class AdminController extends Controller
             $operator = $this->operator($request);
             $values = $this->storedConfig();
             $changed = [];
-            foreach (['theme_guard_enabled', 'allow_dashboard', 'accept_sandbox_approvals'] as $key) {
+            foreach (['theme_guard_enabled', 'accept_sandbox_approvals'] as $key) {
                 $value = $this->boolInput($request, $key);
                 if ($value !== null && ($values[$key] ?? null) !== $value) {
                     $values[$key] = $value;
@@ -163,22 +166,24 @@ final class AdminController extends Controller
         $order = strtolower((string) $request->query('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
 
         $usersTable = (new User())->getTable();
-        $query = DB::table(Verification::TABLE . ' as r')
-            ->leftJoin($usersTable . ' as u', 'u.id', '=', 'r.user_id');
+        $query = DB::table($usersTable . ' as u')->useWritePdo()
+            ->leftJoin(Verification::TABLE . ' as r', 'r.user_id', '=', 'u.id');
         if ($search !== '') {
             $query->where(function ($where) use ($search): void {
                 $where->where('u.email', 'like', '%' . $search . '%');
                 if (ctype_digit($search)) {
-                    $where->orWhere('r.user_id', (int) $search);
+                    $where->orWhere('u.id', (int) $search);
                 }
             });
         }
         try {
             $total = (clone $query)->count();
-            $rows = $query->orderBy($sort, $order)
+            $query->orderBy($sort, $order);
+            if ($sort !== 'u.id') $query->orderByDesc('u.id');
+            $rows = $query
                 ->offset(($current - 1) * $pageSize)->limit($pageSize)
                 ->get([
-                    'r.user_id', 'r.session_id', 'r.workflow_id', 'r.vendor_data', 'r.status',
+                    'u.id as user_id', 'r.verification_required', 'r.session_id', 'r.workflow_id', 'r.vendor_data', 'r.status',
                     'r.verified_at', 'r.last_checked_at', 'r.manual_status', 'r.manual_reason', 'r.manual_at',
                     'r.last_admin_action', 'r.last_admin_reason', 'r.last_admin_at',
                     'r.identity_ciphertext', 'r.identity_synced_at', 'r.environment',
@@ -195,6 +200,7 @@ final class AdminController extends Controller
             $identity = IdentityVault::decrypt($record['identity_ciphertext'] ?? null);
             $data[] = [
                 'user_id' => (int) $record['user_id'],
+                'verification_required' => Verification::requiresVerification($record) ? 'required' : 'exempt',
                 'email' => is_string($record['email'] ?? null) ? $record['email'] : null,
                 'name' => $identity['name'] ?? null,
                 'id_number' => $identity['id_number'] ?? null,
@@ -238,7 +244,6 @@ final class AdminController extends Controller
         $base = [
             'sync_now' => false,
             'theme_guard_enabled' => $settings->themeGuardEnabled(),
-            'allow_dashboard' => $settings->allowDashboard(),
             'accept_sandbox_approvals' => $settings->acceptSandboxApprovals(),
             'max_attempts_per_day' => $settings->dailyLimit(),
         ];
@@ -267,10 +272,8 @@ final class AdminController extends Controller
                 'detail' => '依赖 Xboard 每分钟调度执行 realname:sync；保存时勾选“保存时排入一次同步”只会把会话排入下一轮调度，不等待 Didit 响应。'],
             ['id' => 'last', 'item' => '最近确认', 'value' => $this->time($counts['last_checked_at']),
                 'detail' => '最近一次成功读取 Didit 决定的时间；身份快照最近更新：' . $this->time($counts['last_identity_synced_at']) . '。'],
-            ['id' => 'guard', 'item' => '页面引导', 'value' => $settings->themeGuardEnabled() ? '开启' : '关闭',
-                'detail' => '只控制用户中心 HTML 的引导脚本，不影响服务端拦截。'],
-            ['id' => 'dashboard', 'item' => '仪表盘放行', 'value' => $settings->allowDashboard() ? '开启' : '关闭',
-                'detail' => '未实名用户可进入仪表盘查看提示；真实账户数据仍由服务端拦截。'],
+            ['id' => 'guard', 'item' => '页面实名提示', 'value' => $settings->themeGuardEnabled() ? '开启' : '关闭',
+                'detail' => '关闭提示后，已设置的服务端实名要求仍生效。'],
             ['id' => 'limit', 'item' => '每日创建上限', 'value' => $settings->dailyLimit() . ' 次/UTC 日',
                 'detail' => '按 UTC 日历日计数；继续已有会话和刷新结果不占用次数。'],
         ];

@@ -32,6 +32,7 @@ Http::fake(function($r) use (&$posts,&$gets,&$current,&$mode,&$environment,&$net
  return Http::response($data,200);
 });
 $user=User::create(['email'=>'fixture-private@example.test']);
+$service->setRequired($user->id,true,'测试要求实名');
 fails(fn()=>$service->start($user,false),422,'REALNAME_CONSENT_REQUIRED');check($posts===0,'consent before billing');
 $s=$service->start($user,true);check(!$s['verified']&&$s['state']==='error'&&!$s['can_start'],'create Approved not trusted');
 $row=(array)DB::table(Verification::TABLE)->where('user_id',$user->id)->first();$vendor=$row['vendor_data'];
@@ -39,11 +40,11 @@ check(strlen($vendor)===64&&!str_contains($vendor,(string)$user->email),'opaque 
 check($row['session_url']!==$s['verification_url']&&str_starts_with(Crypt::decryptString($row['session_url']),'https://verify.didit.me/'),'URL encrypted');
 check(!str_contains(json_encode($row),'NEVER-STORE')&&!str_contains(json_encode($row),'discard-me'),'no payload/token stored');
 $s=$service->refresh($user,true);check($s['verified']&&$service->isVerified($user),'authoritative real KYC approves');$calls=$gets;
-$service->status($user);$service->isVerified($user);$service->assertVerified($user);check($gets===$calls,'GET/access gate local only');
+$service->status($user);$service->isVerified($user);$service->assertAccess($user);check($gets===$calls,'GET/access gate local only');
 $service->refresh($user);check($gets===$calls,'refresh cooldown');
 DB::table(Verification::TABLE)->where('user_id',$user->id)->update(['last_checked_at'=>time()-Verification::APPROVAL_TTL]);
 check(!$service->isVerified($user)&&$service->status($user)['state']==='error'&&!$service->status($user)['can_start'],'stale approval blocked without new KYC');
-fails(fn()=>$service->assertVerified($user),423,'REALNAME_REQUIRED');$service->refresh($user,true);
+fails(fn()=>$service->assertAccess($user),423,'REALNAME_REQUIRED');$service->refresh($user,true);
 $checked=DB::table(Verification::TABLE)->value('last_checked_at');$networkFailure=true;
 fails(fn()=>$service->refresh($user,true),503);check(DB::table(Verification::TABLE)->value('last_checked_at')===$checked,'failure not renew confirmation');
 check($service->isVerified($user),'cached approval remains valid inside TTL after transient API failure');$calls=$gets;$service->refresh($user);check($gets===$calls,'failed-call cooldown persisted');$networkFailure=false;
@@ -77,14 +78,14 @@ check($adapter->verify($raw,$h+['X-Didit-Test-Webhook'=>'true'])===null,'signed 
 $sandbox=str_replace('"live"','"sandbox"',$raw);check($adapter->verify($sandbox,['X-Signature'=>hash_hmac('sha256',$sandbox,'fictional-secret')])===null,'signed sandbox ignored');
 foreach(['http://verify.didit.me/a','https://didit.me.attacker.test/a','https://user@verify.didit.me/a','https://verify.didit.me:444/a','https://evil-didit.me/a','https://didit.me\\@attacker.test'] as $url)check(!DiditClient::isSafeSessionUrl($url),'unsafe provider URL rejected');
 check(DiditClient::isSafeSessionUrl('https://verify.didit.me:443/session/abc'),'safe Didit HTTPS URL');
-$missing=new Verification(new Settings());check(!$missing->isVerified($user),'missing config fails closed');fails(fn()=>$missing->assertVerified($user),503,'REALNAME_NOT_CONFIGURED');
+$missing=new Verification(new Settings());check(!$missing->isVerified($user),'missing config fails closed');fails(fn()=>$missing->assertAccess($user),503,'REALNAME_NOT_CONFIGURED');
 // Node export filtering uses exactly the same reduced approval rules without N+1 calls.
 $mode='Approved';$service->refresh($user,true);$now=time();$records=[];
 for($id=2;$id<=1007;++$id){
     $records[]=[
         'user_id'=>$id,'session_id'=>sprintf('e1111111-1111-4111-8111-%012d',$id),
         'vendor_data'=>hash('sha256','fictional-batch-alias-'.$id),'workflow_id'=>$workflow,
-        'status'=>'Approved','verified_at'=>$now,'last_checked_at'=>$now,
+        'verification_required'=>true,'status'=>'Approved','verified_at'=>$now,'last_checked_at'=>$now,
         'created_at'=>$now,'updated_at'=>$now,
     ];
 }
@@ -95,10 +96,10 @@ DB::table(Verification::TABLE)->where('user_id',1005)->update(['workflow_id'=>'f
 DB::table(Verification::TABLE)->where('user_id',1006)->update(['verified_at'=>null]);
 DB::table(Verification::TABLE)->where('user_id',1007)->update(['last_checked_at'=>$now+3600]);
 DB::enableQueryLog();DB::flushQueryLog();$calls=$gets;
-$approved=$service->approvedUserIds([...range(1,1007),'2',-1,'invalid',null,'1008']);$queries=DB::getQueryLog();
-check(count($approved)===1002&&count(array_unique($approved))===1002,'batch freshness, workflow, nonapproval and confirmation rules');
+$allowed=$service->allowedUserIds([...range(1,1007),'2',-1,'invalid',null,'1008']);$queries=DB::getQueryLog();
+check(count($allowed)===1003&&count(array_unique($allowed))===1003,'batch includes exempt accounts and applies approval rules to required accounts');
 check(count($queries)===2&&count($queries[0]['bindings'])<=900&&count($queries[1]['bindings'])<=900,'chunked local batch avoids N+1 and SQLite bind limit');
-check($approved===range(1,1002)&&$gets===$calls,'batch returns integer IDs without provider calls');
-check($missing->approvedUserIds([1,2])===[]&&$service->approvedUserIds([])===[],'batch empty and missing configuration fail closed');
+check($allowed===[...range(1,1002),1008]&&$gets===$calls,'batch returns integer IDs without provider calls');
+check($missing->allowedUserIds([1,2,1008])===[1008]&&$service->allowedUserIds([])===[],'missing credentials restrict only opted-in accounts');
 DB::disableQueryLog();
 print 'Domain fake/SQLite checks passed: '.$n."\n";

@@ -12,9 +12,14 @@ final class Settings
     public function workflowId(): string { return $this->text('workflow_id'); }
     public function webhookSecret(): string { return $this->text('webhook_secret'); }
 
+    public function hasCredentials(): bool
+    {
+        return $this->apiKey() !== '' && $this->workflowId() !== '' && $this->webhookSecret() !== '';
+    }
+
     public function requireCredentials(): void
     {
-        if ($this->apiKey() === '' || $this->workflowId() === '' || $this->webhookSecret() === '') {
+        if (!$this->hasCredentials()) {
             throw new VerificationException('实名认证服务尚未配置，请联系站点管理员。', 503, 'REALNAME_NOT_CONFIGURED');
         }
     }
@@ -37,12 +42,6 @@ final class Settings
     public function acceptSandboxApprovals(): bool
     {
         return filter_var($this->config['accept_sandbox_approvals'] ?? false, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? false;
-    }
-
-    /** When enabled, only the dashboard is exempt from the injected redirect; service gates still apply. */
-    public function allowDashboard(): bool
-    {
-        return filter_var($this->config['allow_dashboard'] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? true;
     }
 
     /** Never construct an external callback from an untrusted HTTP Host header. */

@@ -39,7 +39,6 @@ final class InjectThemeGuard
             . ' data-token-keys="' . $escape(json_encode($options['tokenKeys'], JSON_THROW_ON_ERROR)) . '"'
             . ' data-read-cookie="' . ($options['readAuthCookie'] ? '1' : '0') . '"'
             . ' data-read-window="' . ($options['readWindowAuth'] ? '1' : '0') . '"'
-            . ' data-allow-dashboard="' . ($settings->allowDashboard() ? '1' : '0') . '"'
             . ' data-clear-keys="' . $escape(json_encode($settings->clearKeys(), JSON_THROW_ON_ERROR)) . '"></script>';
         $html = preg_replace_callback('~<head\b[^>]*>~i', static fn (array $match): string => $match[0] . "\n" . $script, $html, 1);
         if (!is_string($html)) return $response;

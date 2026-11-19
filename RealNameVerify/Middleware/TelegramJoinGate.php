@@ -33,7 +33,7 @@ final class TelegramJoinGate
                 $userId = is_array($join) ? filter_var(data_get($join, 'from.id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : false;
                 if ($chatId === false || $chatId === 0 || $userId === false) return Responses::data(['accepted' => true]);
                 $users = User::where('telegram_id', $userId)->limit(2)->get();
-                $allow = $users->count() === 1 && !$users->first()->banned && $verification->isVerified($users->first());
+                $allow = $users->count() === 1 && !$users->first()->banned && $verification->allowsAccess($users->first());
             }
         } catch (\Throwable $error) {
             return Responses::unavailable($error); // No core approval on a state-store failure.

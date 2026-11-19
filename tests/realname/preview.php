@@ -29,13 +29,12 @@ $demoToken = 'Bearer realname-preview-panel-token';
 $demoUrl = 'https://verify.didit.me/session/realname-preview-session';
 $themes = ['whale' => 'Whale-Network', 'default' => 'Xboard'];
 if ($path === '/demo/login') {
-    $_SESSION = ['state' => $state, 'theme' => $themes[$_GET['theme'] ?? 'whale'] ?? 'Whale-Network', 'soft' => ($_GET['soft'] ?? '1') !== '0'];
+    $_SESSION = ['state' => $state, 'theme' => $themes[$_GET['theme'] ?? 'whale'] ?? 'Whale-Network'];
 }
 $settings = [
     'api_key' => 'preview-not-a-live-key', 'webhook_secret' => 'preview-not-a-live-webhook-secret',
     'workflow_id' => $workflow, 'panel_url' => 'https://panel.example.test',
     'privacy_policy_url' => 'https://example.test/privacy',
-    'allow_dashboard' => $_SESSION['soft'] ?? true,
 ];
 app()->instance('settings', ['app_name' => 'Whale Network', 'app_url' => 'https://panel.example.test', 'frontend_theme' => $_SESSION['theme'] ?? 'Whale-Network']);
 realnameMigrate();
@@ -113,6 +112,7 @@ Http::fake(function (\Illuminate\Http\Client\Request $request) use ($sessionId, 
 $plugin = new Plugin(Runtime::CODE);
 $plugin->setConfig($settings);
 fixtureEnableRealname($plugin);
+Runtime::verification()->setRequired($user->id, ($_SESSION['state'] ?? 'unverified') !== 'exempt', '本地演示账户');
 $router = app('router');
 $router->middlewareGroup('api', []);
 $router->middlewareGroup('web', []);
