@@ -53,6 +53,12 @@
     "resources/views/receipt.blade.php",
     "routes/web.php"
   ],
+  "SubscriptionGuard": [
+    "Plugin.php",
+    "README.md",
+    "Support/BlockedSubscription.php",
+    "config.json"
+  ],
   "RealNameVerify": [
     "Commands/ResetVerification.php",
     "Commands/SyncVerifications.php",

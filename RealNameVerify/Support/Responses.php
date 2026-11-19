@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Plugin\RealNameVerify\Support;
 
+use App\Services\Plugin\HookManager;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Response;
 
 final class Responses
 {
@@ -35,6 +38,20 @@ final class Responses
         if ($error->errorCode === 'REALNAME_REQUIRED') $data['real_name_required'] = true;
         if ($error->diagnostics() !== []) $data['diagnostics'] = $error->diagnostics();
         return self::privateJson($data, $error->httpStatus);
+    }
+
+    /** Optional presentation for a denied subscription, not an authorization hook. */
+    public static function subscriptionError(Request $request, VerificationException $error): Response
+    {
+        $denial = self::error($error);
+        if ($error->errorCode !== 'REALNAME_REQUIRED') return $denial;
+
+        try {
+            $response = HookManager::filter('real_name_verify.subscribe.denied', $denial, $request);
+            return $response instanceof Response ? $response : $denial;
+        } catch (\Throwable) {
+            return $denial;
+        }
     }
 
     public static function unavailable(\Throwable $error): JsonResponse

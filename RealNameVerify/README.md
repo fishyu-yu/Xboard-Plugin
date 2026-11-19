@@ -1,6 +1,10 @@
-# Didit 实名认证 v1.1.0
+# Didit 实名认证 v1.2.0
 
 Xboard 独立功能插件。账户默认无需实名，管理员可以按用户启用或取消 Didit 实名要求。
+
+## 1.2.0 订阅拦截联动
+
+本版增加可选的订阅拒绝展示钩子。与 [SubscriptionGuard](../SubscriptionGuard/README.md) 一起启用时，要求实名但未通过的账户会收到无效提示节点，浏览器打开订阅链接会跳到面板或指定页面。其他入口、节点同步和实名判定不变；未启用订阅拦截插件时，仍返回原有 HTTP 423 JSON。由 1.1.0 直接上传 ZIP 升级即可，无新迁移，不要卸载旧版。
 
 ## 1.1.0 按用户设置实名要求
 
@@ -89,7 +93,7 @@ Xboard 独立功能插件。账户默认无需实名，管理员可以按用户�
 ## 安装
 
 1. 先确认节点使用 HTTP 同步。如曾启用 WebSocket，停止旧 daemon，并关闭 Supervisor / systemd / Docker 重启策略的自动拉起，再执行后续步骤。
-2. 将 `dist/RealNameVerify-1.1.0.zip` 上传到 Xboard 管理后台的插件管理页面。
+2. 将 `dist/RealNameVerify-1.2.0.zip` 上传到 Xboard 管理后台的插件管理页面。
 3. 安装「Didit 实名认证」，**先填写下节配置，再启用**。
 4. 安装时 Xboard 自动运行插件迁移，创建 `real_name_verifications` 表并增加身份快照、人工状态和实名要求等列。核心用户表无需迁移。
 5. 按站点现有方式重载 PHP / Octane / 队列工作进程，并清除用户中心 HTML 的 CDN / 反向代理缓存。旧 worker 若从未加载插件，不能靠运行时配置刷新补上门禁。

@@ -16,7 +16,7 @@
 
 ## 独立版本与标签
 
-四个插件独立采用 SemVer：不兼容变更升主版本，兼容功能升次版本，兼容修复升补丁版本。仅变更某个插件时，只发布该插件；仓库工具或文档变更不要求四个插件一起升版。
+各插件独立采用 SemVer：不兼容变更升主版本，兼容功能升次版本，兼容修复升补丁版本。仅变更某个插件时，只为该插件发布新版；仓库工具或文档变更不要求所有插件一起升版。
 
 本次专有许可切换会改变四个安装包，约定以下补丁版本；这是发布目标，不代表标签已经创建：
 
@@ -49,7 +49,7 @@ composer test:all
 npm test
 ```
 
-- `composer test:all` 按独立进程运行订阅展示、Telegram 签到、续费账单及实名认证四组 PHP 测试，再运行隔离的打包安全回归。单组入口为 `composer test:subscription`、`composer test:telegram`、`composer test:billing`、`composer test:realname` 和 `composer test:package`。
+- `composer test:all` 按独立进程运行订阅展示、Telegram 签到、续费账单、实名认证及订阅拦截五组 PHP 测试，再运行隔离的打包回归。单组入口为 `composer test:subscription`、`composer test:telegram`、`composer test:billing`、`composer test:realname`、`composer test:subscription-guard` 和 `composer test:package`。
 - **`composer test` 保留旧语义，仅运行订阅展示测试，不能当作全量验证。**
 - `npm test` 运行实名认证 JavaScript 单元测试，与 `npm run test:realname:js` 等价，不包含浏览器回归。
 - 页面或交互变更还须按[根 README](README.md)及[实名认证测试说明](tests/realname/README.md)启动本机预览，再运行 `npm run test:browser`、`npm run test:realname:browser`。前者需 Playwright Chromium（`npx playwright install chromium`），后者默认使用已安装的 Edge，可通过 `BROWSER_CHANNEL` 选择 Chrome。
@@ -77,7 +77,7 @@ npm test
    (cd dist && sha256sum -c *.sha256)
    ```
 
-5. 经人工确认后，以已验证的同一提交创建对应插件的版本标签与独立 GitHub Release，说明变更、授权和兼容边界，附该插件 ZIP 及 `.zip.sha256`。上传后复核附件与校验值；不自动合并、不强制推送、不覆盖已发布标签或制品。
+5. 经人工确认后，以已验证的同一提交创建对应插件的版本标签与 GitHub Release，说明变更、授权和兼容边界。**标记为 Latest 的发布必须同时包含全部插件的现行 ZIP 及对应 `.zip.sha256`**；无版本变化的插件复用已验证制品。上传后复核所有附件与校验值；不自动合并、不强制推送、不覆盖已发布标签或制品。
 
 ## 提交前排查
 

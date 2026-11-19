@@ -26,6 +26,10 @@ final class RequireClientVerification
                 $verification->assertAccess($user);
             }
         } catch (VerificationException $error) {
+            if ($request->routeIs('client.subscribe', 'client.subscribe.legacy')
+                || $request->route()?->getActionName() === 'App\\Http\\Controllers\\V1\\Client\\ClientController@subscribe') {
+                return Responses::subscriptionError($request, $error);
+            }
             return Responses::error($error);
         } catch (\Throwable $error) {
             return Responses::unavailable($error);

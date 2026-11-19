@@ -26,7 +26,7 @@ module.exports = async function browserDiagnostics(browser, base) {
         check((await page.locator('#notice-message').textContent()).includes('HTTP 401'), true, 'screenshot-readable message identifies the provider status');
         check((await page.locator('#diagnostic-info').textContent()).includes('新建认证会话'), true, 'visible diagnosis identifies create operation');
         check((await page.locator('#diagnostic-info').textContent()).includes('REALNAME_PROVIDER_AUTH_FAILED'), true, 'visible diagnosis includes stable error code');
-        check((await page.locator('#diagnostic-info').textContent()).includes('插件 v1.1.0'), true, 'visible diagnosis identifies the installed plugin version');
+        check((await page.locator('#diagnostic-info').textContent()).includes('插件 v1.2.0'), true, 'visible diagnosis identifies the installed plugin version');
         check((await page.textContent('body')).includes('DO_NOT_LEAK'), false, 'provider body is not exposed to user');
         check(await page.evaluate(() => localStorage.getItem('auth_data')), 'Bearer realname-preview-panel-token', 'provider401 does not log out the panel account');
         check(creates, 1, 'failed creation is not automatically retried');

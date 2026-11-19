@@ -59,7 +59,7 @@ final class Plugin extends AbstractPlugin
                 if (!$user instanceof User) throw new VerificationException('订阅凭据无效。', 401, 'AUTH_REQUIRED');
                 $verification->assertAccess($user);
             } catch (VerificationException $error) {
-                $this->intercept(Responses::error($error));
+                $this->intercept(Responses::subscriptionError(request(), $error));
             } catch (\Throwable $error) {
                 $this->intercept(Responses::unavailable($error));
             }

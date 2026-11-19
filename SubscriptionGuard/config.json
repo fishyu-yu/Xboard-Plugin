@@ -1,0 +1,16 @@
+{
+  "name": "订阅拦截与引导",
+  "code": "subscription_guard",
+  "version": "1.0.0",
+  "type": "feature",
+  "description": "未通过必需实名或套餐到期、流量用尽时，停止下发真实节点，向兼容客户端下发无效 SS 提示节点，并将浏览器引导至指定页面。",
+  "author": "Xboard Plugin",
+  "config": {
+    "landing_url": {
+      "type": "string",
+      "default": "",
+      "label": "账户处理页面",
+      "description": "填写完整 HTTP(S) 地址，例如 https://panel.example.com/account。留空或无效时使用 Xboard 的 app_url；不得填写订阅链接或含私密凭据的地址。"
+    }
+  }
+}

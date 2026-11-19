@@ -1,6 +1,6 @@
 # Xboard 插件
 
-面向 Xboard 官方插件系统的四个独立功能插件，可按需安装，不需要一次启用全部插件。本仓库不包含完整 Xboard，也不修改 Xboard 核心或主题源码。
+面向 Xboard 官方插件系统的五个功能插件，可按需安装，不需要一次启用全部插件。本仓库不包含完整 Xboard，也不修改 Xboard 核心或主题源码。
 
 本项目按**私有仓库、专有软件**方式维护；本次发布中自有且有权重新许可的代码适用 [LICENSE](LICENSE)。第三方代码、图标及商标保留各自权利和许可，详见 [第三方声明](THIRD_PARTY_NOTICES.md)。历史版本已经合法授予的 MIT 权利不会因本次版本或许可调整而被撤销。
 
@@ -11,7 +11,8 @@
 | 订阅展示页 / `SubscriptionPage` | **1.0.14** | 浏览器打开原订阅链接时显示套餐、流量、到期时间、导入按钮和本地二维码；客户端仍走原订阅生成流程 | PHP 8.2+、官方订阅钩子与 `intercept()`、Xboard 自带 BaconQrCode 2.x | [安装、配置与协议说明](SubscriptionPage/README.md) |
 | Telegram 每日签到 / `TelegramCheckin` | **1.0.1** | 扩展官方 Bot，提供账户查询和每日签到送流量 | **官方 Telegram 插件持续启用**，Bot Token / webhook / 绑定已可用，具备数据库迁移权限 | [安装与奖励规则](TelegramCheckin/README.md) |
 | 续费账单与收据 / `RenewalBilling` | **1.0.1** | 生成续费账单、邮件提醒及付款收据，付款仍交给 Xboard | 可访问的 HTTPS `app_url`、SMTP、定时调度、`send_email` 队列、数据库迁移权限 | [安装、账单与邮件要求](RenewalBilling/README.md) |
-| Didit 实名认证 / `RealNameVerify` | **1.1.0** | 管理员可搜索任意账户并设置或取消实名要求。认证页提供 Whale 主题菜单，可返回用户中心各页面。 | **仅 HTTP 节点同步**，需要 Didit v3 live 工作流、API Key、Webhook Secret、同源 HTTPS 用户中心、调度及数据库迁移权限 | [上线限制与完整配置](RealNameVerify/README.md) |
+| Didit 实名认证 / `RealNameVerify` | **1.2.0** | 按用户设置实名要求；可与订阅拦截插件联动。 | **仅 HTTP 节点同步**，需要 Didit v3 live 工作流、API Key、Webhook Secret、同源 HTTPS 用户中心、调度及数据库迁移权限 | [上线限制与完整配置](RealNameVerify/README.md) |
+| 订阅拦截与引导 / `SubscriptionGuard` | **1.0.0** | 套餐到期、流量用尽或未完成必需实名时，只下发无效 SS 提示节点；浏览器打开订阅链接时跳转到指定页面。 | 官方订阅钩子与 `protocols.manager`；实名联动需要 RealNameVerify 1.2.0+ | [安装与客户端兼容范围](SubscriptionGuard/README.md) |
 
 旧版 Xboard、缺少相应插件钩子的版本及第三方分支，均需按各插件文档在实际站点验收。
 
@@ -34,9 +35,10 @@
 | `SubscriptionPage-1.0.14.zip` | `SubscriptionPage-1.0.14.zip.sha256` |
 | `TelegramCheckin-1.0.1.zip` | `TelegramCheckin-1.0.1.zip.sha256` |
 | `RenewalBilling-1.0.1.zip` | `RenewalBilling-1.0.1.zip.sha256` |
-| `RealNameVerify-1.1.0.zip` | `RealNameVerify-1.1.0.zip.sha256` |
+| `RealNameVerify-1.2.0.zip` | `RealNameVerify-1.2.0.zip.sha256` |
+| `SubscriptionGuard-1.0.0.zip` | `SubscriptionGuard-1.0.0.zip.sha256` |
 
-实名插件 1.1.0 安装包位于其独立 Release，其他插件可从插件合集 Release 下载。升级实名插件时需执行新增的只加列迁移。
+最新版合集发布页应同时提供全部插件 ZIP 和各自的校验文件。尚未发布的版本可按[本地打包](#本地打包)说明生成。实名插件从 1.1.0 升级到 1.2.0 不增加迁移；从更旧版本升级仍需执行此前的迁移。
 
 **上传的是这些单插件安装包，不是 GitHub 自动提供的 `Source code (zip)` / `Source code (tar.gz)`。** 自动源码归档包含整个开发仓库，不是 Xboard 后台可直接安装的插件包。
 
@@ -60,8 +62,9 @@ sha256sum -c SubscriptionPage-1.0.14.zip.sha256
    | `plugins/TelegramCheckin/` | `telegram_checkin` |
    | `plugins/RenewalBilling/` | `renewal_billing` |
    | `plugins/RealNameVerify/` | `real_name_verify` |
+   | `plugins/SubscriptionGuard/` | `subscription_guard` |
 
-4. **检查迁移和配置。** SubscriptionPage 不需要数据库迁移；其余三个插件有自己的迁移，需由 Xboard 插件安装 / 升级流程执行并具备数据库权限。确认迁移成功后再启用，失败时查看站点日志，不要手工猜测建表。TelegramCheckin 保存签到流水；RenewalBilling 保存账单、收据、投递状态并安装邮件模板；RealNameVerify 保存认证状态。
+4. **检查迁移和配置。** SubscriptionPage 和 SubscriptionGuard 不需要数据库迁移；其余三个插件有自己的迁移，需由 Xboard 插件安装 / 升级流程执行并具备数据库权限。确认迁移成功后再启用，失败时查看站点日志，不要手工猜测建表。TelegramCheckin 保存签到流水；RenewalBilling 保存账单、收据、投递状态并安装邮件模板；RealNameVerify 保存认证状态。
 5. **重载工作进程。** 按站点已有部署方式重载 PHP / PHP-FPM / Octane 以及相关队列 / Horizon 工作进程，确保新文件和插件钩子被加载。RealNameVerify 启用前未加载插件的旧 worker 不能靠配置刷新自动补上门禁；不要重新启动已停用的 WS daemon。账单与实名插件还要求 Xboard 定时调度持续正常运行。
 6. **清理缓存并做站点验收。** 不要在 CDN / 反向代理强制缓存订阅路径、`/billing/`、认证页或认证 API；实名主题引导还需要清除已有用户中心根 HTML 缓存。用受控测试账户检查浏览器、实际订阅客户端、Bot 私聊、邮件链接及相关门禁，再按业务流程上线。
 
@@ -104,13 +107,13 @@ npm ci
 
 ### PHP 与 JavaScript 测试
 
-运行全部四个插件的 PHP 测试：
+运行全部五个插件的 PHP 测试：
 
 ```bash
 composer test:all
 ```
 
-`test:all` 分别启动四个独立 PHP 插件测试入口，避免各插件的模型 / 类替身互相污染，并运行 `test:package` 的隔离打包回归；实名认证运行器还会把自己的九套测试分进程执行。也可单独运行：
+`test:all` 分别启动五个独立 PHP 插件测试入口，避免各插件的模型 / 类替身互相污染，并运行 `test:package` 的隔离打包回归；实名认证运行器还会把自己的九套测试分进程执行。也可单独运行：
 
 ```bash
 composer test:subscription
@@ -126,6 +129,10 @@ composer test:billing
 
 ```bash
 composer test:realname
+```
+
+```bash
+composer test:subscription-guard
 ```
 
 ```bash
@@ -208,6 +215,10 @@ php tools/package.php RenewalBilling
 
 ```bash
 php tools/package.php RealNameVerify
+```
+
+```bash
+php tools/package.php SubscriptionGuard
 ```
 
 输出目录为 `dist/`，文件名包含对应 `config.json` 的版本号；省略插件参数时默认打包 SubscriptionPage。安装包按单插件目录组织，包含所需运行文件、许可证和相关第三方声明，不打包开发依赖与测试工具。构建会核对完整清单及文件内容，已有版本内容不同时不会静默覆盖。生成安装包不代表已通过真实站点验收。
