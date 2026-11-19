@@ -59,6 +59,15 @@
     "Support/BlockedSubscription.php",
     "config.json"
   ],
+  "WhaleLoginDevices": [
+    "Plugin.php",
+    "README.md",
+    "RouteScope.php",
+    "SessionMiddleware.php",
+    "Sessions.php",
+    "config.json",
+    "database/migrations/2026_11_20_000002_create_whale_login_devices_table.php"
+  ],
   "RealNameVerify": [
     "Commands/ResetVerification.php",
     "Commands/SyncVerifications.php",

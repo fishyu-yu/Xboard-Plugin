@@ -1,0 +1,16 @@
+{
+  "name": "Whale 登录设备",
+  "code": "whale_login_devices",
+  "version": "1.0.0",
+  "type": "feature",
+  "author": "Whale Network",
+  "description": "为新登录会话记录 App/Web 来源与可选的登录 IP；无需替换 Xboard 核心文件或升级主题 2.1.7。",
+  "config": {
+    "record_ip": {
+      "type": "boolean",
+      "default": false,
+      "label": "记录并显示登录 IP",
+      "description": "默认关闭。请先验证访客无法绕过反向代理或干预受信转发头，再开启。只对开启后的新登录记录 IP。"
+    }
+  }
+}
