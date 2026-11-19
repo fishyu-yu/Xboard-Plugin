@@ -30,6 +30,7 @@
     "test:billing": "@php tests/renewal_billing.php",
     "test:realname": "@php tests/realname/run.php",
     "test:subscription-guard": "@php tests/subscription_guard.php",
+    "test:whale-login-devices": "@php tests/whale_login_devices.php",
     "test:package": "@php tests/packaging.php",
     "test:all": ["@test:subscription", "@test:telegram", "@test:billing", "@test:realname", "@test:subscription-guard", "@test:package"]
   },

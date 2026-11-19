@@ -50,6 +50,7 @@ npm test
 ```
 
 - `composer test:all` 按独立进程运行订阅展示、Telegram 签到、续费账单、实名认证及订阅拦截五组 PHP 测试，再运行隔离的打包回归。单组入口为 `composer test:subscription`、`composer test:telegram`、`composer test:billing`、`composer test:realname`、`composer test:subscription-guard` 和 `composer test:package`。
+- Whale 登录设备使用单独的 `composer test:whale-login-devices -- <Xboard源码目录> <Xboard的vendor/autoload.php> <插件ZIP>`，依赖未修改的官方 Xboard 与它自己的锁定依赖，不纳入上述五组测试。交付该插件前必须对实际安装包运行，见[复现说明](README.md#whale-登录设备集成测试)。
 - **`composer test` 保留旧语义，仅运行订阅展示测试，不能当作全量验证。**
 - `npm test` 运行实名认证 JavaScript 单元测试，与 `npm run test:realname:js` 等价，不包含浏览器回归。
 - 页面或交互变更还须按[根 README](README.md)及[实名认证测试说明](tests/realname/README.md)启动本机预览，再运行 `npm run test:browser`、`npm run test:realname:browser`。前者需 Playwright Chromium（`npx playwright install chromium`），后者默认使用已安装的 Edge，可通过 `BROWSER_CHANNEL` 选择 Chrome。

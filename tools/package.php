@@ -12,6 +12,7 @@ $codes = [
     'RenewalBilling' => 'renewal_billing',
     'RealNameVerify' => 'real_name_verify',
     'SubscriptionGuard' => 'subscription_guard',
+    'WhaleLoginDevices' => 'whale_login_devices',
 ];
 if (!isset($codes[$plugin]) || $argc > 3 || (isset($argv[2]) && !$checkOnly)) {
     throw new InvalidArgumentException('Usage: php tools/package.php <' . implode('|', array_keys($codes)) . '> [--check]');
@@ -64,6 +65,7 @@ $requiredFiles = match ($plugin) {
     'TelegramCheckin' => ['config.json', 'Plugin.php', 'README.md', 'Support/Reward.php', 'database/migrations/2026_10_26_000001_create_telegram_checkin_logs.php'],
     'RenewalBilling' => ['config.json', 'Plugin.php', 'README.md', 'Support/Billing.php', 'Jobs/DeliverBillingMail.php', 'Controllers/BillingController.php', 'routes/web.php', 'resources/views/invoice.blade.php', 'resources/views/receipt.blade.php', 'database/migrations/2026_10_26_000001_create_renewal_billing_tables.php'],
     'SubscriptionGuard' => ['config.json', 'Plugin.php', 'README.md', 'Support/BlockedSubscription.php'],
+    'WhaleLoginDevices' => ['config.json', 'Plugin.php', 'README.md', 'RouteScope.php', 'SessionMiddleware.php', 'Sessions.php', 'database/migrations/2026_11_20_000002_create_whale_login_devices_table.php'],
     'RealNameVerify' => [
         'config.json', 'Plugin.php', 'README.md', 'Support/Verification.php', 'Support/DiditClient.php',
         'Support/DiditWebhook.php', 'Support/Runtime.php', 'Support/TelegramGate.php', 'Support/AttachClientGate.php',
