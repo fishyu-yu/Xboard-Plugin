@@ -40,6 +40,7 @@
 | `RealNameVerify-1.2.0.zip` | `RealNameVerify-1.2.0.zip.sha256` |
 | `SubscriptionGuard-1.0.0.zip` | `SubscriptionGuard-1.0.0.zip.sha256` |
 | `WhaleLoginDevices-1.0.0.zip` | `WhaleLoginDevices-1.0.0.zip.sha256` |
+| `SurgeVless-1.1.0.zip` | `SurgeVless-1.1.0.zip.sha256` |
 
 最新版合集发布页应同时提供全部插件 ZIP 和各自的校验文件。尚未发布的版本可按[本地打包](#本地打包)说明生成。实名插件从 1.1.0 升级到 1.2.0 不增加迁移；从更旧版本升级仍需执行此前的迁移。
 
