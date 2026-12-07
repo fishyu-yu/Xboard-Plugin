@@ -14,7 +14,7 @@
 | Didit 实名认证 / `RealNameVerify` | **1.2.0** | 按用户设置实名要求；可与订阅拦截插件联动。 | **仅 HTTP 节点同步**，需要 Didit v3 live 工作流、API Key、Webhook Secret、同源 HTTPS 用户中心、调度及数据库迁移权限 | [上线限制与完整配置](RealNameVerify/README.md) |
 | 订阅拦截与引导 / `SubscriptionGuard` | **1.0.0** | 套餐到期、流量用尽或未完成必需实名时，只下发无效 SS 提示节点；浏览器打开订阅链接时跳转到指定页面。 | 官方订阅钩子与 `protocols.manager`；实名联动需要 RealNameVerify 1.2.0+ | [安装与客户端兼容范围](SubscriptionGuard/README.md) |
 | Whale 登录设备 / `WhaleLoginDevices` | **1.0.0** | 在原接口显示有效登录会话、App/Web 来源与可选登录 IP，支持撤销当前会话 | 支持后台上传 ZIP 与 Sanctum 的 Xboard、插件迁移权限；不与旧源码补丁同时使用 | [安装、IP 开关与验证范围](WhaleLoginDevices/README.md) |
-| Surge 订阅 / `SurgeVless` | **1.0.0** | 导出带 TLS 或无 TLS 的 VLESS WebSocket 节点，并加入 Surge 策略组 | Surge iOS 6.0.0+ 或 Mac 6.12.0+；Xboard 通过 Laravel 容器解析导出器 | [安装与导入](SurgeVless/README.md) |
+| Surge 订阅兼容 / `SurgeVless` | **1.1.0** | 补齐 VLESS、TUIC、Hysteria 2、Trojan、VMess 和 Shadowsocks 导出与策略组映射 | Surge iOS 6.0.0+ 或 Mac 6.12.0+；部分 TLS 参数需更高版本 | [安装与协议对照](SurgeVless/README.md) |
 
 旧版 Xboard、缺少相应插件钩子的版本及第三方分支，均需按各插件文档在实际站点验收。
 

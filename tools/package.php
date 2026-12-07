@@ -67,7 +67,7 @@ $requiredFiles = match ($plugin) {
     'RenewalBilling' => ['config.json', 'Plugin.php', 'README.md', 'Support/Billing.php', 'Jobs/DeliverBillingMail.php', 'Controllers/BillingController.php', 'routes/web.php', 'resources/views/invoice.blade.php', 'resources/views/receipt.blade.php', 'database/migrations/2026_10_26_000001_create_renewal_billing_tables.php'],
     'SubscriptionGuard' => ['config.json', 'Plugin.php', 'README.md', 'Support/BlockedSubscription.php'],
     'WhaleLoginDevices' => ['config.json', 'Plugin.php', 'README.md', 'RouteScope.php', 'SessionMiddleware.php', 'Sessions.php', 'database/migrations/2026_11_20_000002_create_whale_login_devices_table.php'],
-    'SurgeVless' => ['config.json', 'Plugin.php', 'README.md', 'SurgeProtocol.php', 'VlessWebSocket.php', 'THIRD_PARTY_NOTICES.md'],
+    'SurgeVless' => ['config.json', 'Plugin.php', 'README.md', 'SurgeProtocol.php', 'SurgeProxy.php', 'XrayOptions.php', 'THIRD_PARTY_NOTICES.md'],
     'RealNameVerify' => [
         'config.json', 'Plugin.php', 'README.md', 'Support/Verification.php', 'Support/DiditClient.php',
         'Support/DiditWebhook.php', 'Support/Runtime.php', 'Support/TelegramGate.php', 'Support/AttachClientGate.php',

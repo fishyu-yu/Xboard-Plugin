@@ -1,6 +1,6 @@
 # Xboard Surge 导出器
 
-`SurgeProtocol.php` 中的原生协议分支、模板字段和订阅信息布局改编自 [Xboard Surge.php](https://github.com/cedar2025/Xboard/blob/d826a3b32f73bde24acce2a3ab033c6538ce121d/app/Protocols/Surge.php)。Xboard 的原始部分继续按以下许可提供。
+`SurgeProtocol.php` 中的模板字段和订阅信息布局改编自 [Xboard Surge.php](https://github.com/cedar2025/Xboard/blob/d826a3b32f73bde24acce2a3ab033c6538ce121d/app/Protocols/Surge.php)。Xboard 的原始部分继续按以下许可提供。
 
 ```text
 MIT License

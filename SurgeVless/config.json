@@ -1,9 +1,9 @@
 {
-  "name": "Surge VLESS WebSocket 订阅",
+  "name": "Surge 订阅兼容",
   "code": "surge_vless",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "feature",
-  "description": "在 Xboard 的 Surge 订阅中导出 VLESS WebSocket 节点，支持有 TLS 和无 TLS 的连接。",
+  "description": "为 Xboard 的 Surge 订阅补齐 VLESS、TUIC、Hysteria 2、Trojan、VMess 和 Shadowsocks 的协议与参数映射。",
   "author": "Xboard Plugin",
   "config": {}
 }

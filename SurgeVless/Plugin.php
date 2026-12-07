@@ -19,11 +19,6 @@ final class Plugin extends AbstractPlugin
             return;
         }
 
-        // Leave Xboard or another plugin in charge if it already provides a VLESS exporter.
-        if (in_array('vless', (new \ReflectionClass(Surge::class))->getDefaultProperties()['allowedProtocols'] ?? [], true)) {
-            return;
-        }
-
         // ClientController resolves the selected exporter after access and node filtering.
         $this->binding = static fn ($app, array $parameters) => $app->make(SurgeProtocol::class, $parameters);
         $app->bind(Surge::class, $this->binding);

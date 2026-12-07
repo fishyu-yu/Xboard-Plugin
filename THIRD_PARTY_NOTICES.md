@@ -36,7 +36,7 @@
 
 ## 5. 宿主依赖、既有授权与维护
 
-SurgeVless 中的 Surge 模板字段与原生协议调用改编自 Xboard 的 Surge 导出器。源提交及原始 MIT 许可保留在 [SurgeVless 第三方声明](SurgeVless/THIRD_PARTY_NOTICES.md)，并随该插件安装包提供。
+SurgeVless 中的 Surge 模板字段和订阅信息布局改编自 Xboard 的 Surge 导出器。源提交及原始 MIT 许可保留在 [SurgeVless 第三方声明](SurgeVless/THIRD_PARTY_NOTICES.md)，并随该插件安装包提供。
 
 Xboard 与二维码等运行依赖由部署站点自身提供，其许可由相应项目独立决定。本仓库不是完整 Xboard 发行版；仅调用宿主接口也不是对任意部署组合的许可兼容性保证。
 

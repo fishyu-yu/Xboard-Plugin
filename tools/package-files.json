@@ -72,8 +72,9 @@
     "Plugin.php",
     "README.md",
     "SurgeProtocol.php",
+    "SurgeProxy.php",
     "THIRD_PARTY_NOTICES.md",
-    "VlessWebSocket.php",
+    "XrayOptions.php",
     "config.json"
   ],
   "RealNameVerify": [

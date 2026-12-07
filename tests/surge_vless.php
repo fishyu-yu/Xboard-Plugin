@@ -57,7 +57,8 @@ namespace {
     function app_path(string $path): string { return TEST_XBOARD . '/app/' . $path; }
     function request(): Request { return app('request'); }
     function admin_setting(string $key, mixed $default = null): mixed { return $default; }
-    function subscribe_template(string $name): string { return app('test.surge.template'); }
+    function subscribe_template(string $name): ?string { return app('test.surge.template'); }
+    function base_path(string $path): string { return TEST_XBOARD . '/' . $path; }
     function route(string $name, array $params, bool $absolute): string { return '/subscribe?token=' . rawurlencode($params['token']); }
     function response(string $body, int $status = 200, array $headers = []): Response { return new Response($body, $status, $headers); }
 
@@ -121,6 +122,14 @@ namespace {
 
     $native = subscribe($user, $query)->getContent();
     check(substr_count($native, ' = ss,') === 4 && !str_contains($native, ' = vless,'), 'Native Surge regression reproduced.');
+    $nativeHy2 = array_replace($ss, [
+        'type' => 'hysteria', 'name' => 'Native-Hy2',
+        'protocol_settings' => ['version' => 2, 'tls' => ['server_name' => 'hy2.example.test']],
+    ]);
+    $nativeHy2User = array_replace($user, ['servers' => [$nativeHy2]]);
+    check(str_contains(subscribe($nativeHy2User, $query)->getContent(), ' = hysteria2,')
+        && !str_contains(subscribe($nativeHy2User, 'token=synthetic-token', 'Surge/6.12.0')->getContent(), ' = hysteria2,'),
+        "Native Hysteria 2 exporter drops a current client's semantic version.");
 
     $plugin = new Plugin('surge_vless');
     $plugin->boot();
@@ -133,7 +142,7 @@ namespace {
     preg_match_all('/^.+ = ss,.*\r?$/m', $profile, $after);
     preg_match_all('/^.+ = ss,.*\r?$/m', $native, $before);
     check(count($after[0]) === 4 && $before[0] === $after[0], 'Preserve all four SS definitions byte for byte.');
-    check(str_contains($profile, 'username=' . $uuid . ', ws=true, ws-path="/ws?k=v,x", tls=true, ws-headers=Host:ws.example.test, sni=sni.example.test'), 'Pass VLESS ID, quoted path, Host and independent SNI.');
+    check(str_contains($profile, 'username=' . $uuid . ', ws=true, ws-path="/ws?k=v,x", ws-headers=Host:ws.example.test, tls=true, sni=sni.example.test'), 'Pass VLESS ID, quoted path, Host and independent SNI.');
     check(!str_contains($profile, 'skip-cert-verify=true'), 'Verify certificates by default.');
     check(str_contains($profile, 'Proxy = select, auto, fallback, TLS-WS-1, TLS-WS-2')
         && str_contains($profile, 'TLS-WS-10, Plain-WS, SS-1, SS-2, SS-3, SS-4'), 'List exported proxies in subscription order in the selector.');
@@ -150,7 +159,9 @@ namespace {
         $hookCalls++;
         return array_values(array_filter($nodes, static fn (array $node): bool => $node['type'] === 'shadowsocks'));
     });
-    check(subscribe($user, $query)->getContent() === $native && $hookCalls === 1, 'Never re-query or restore nodes removed by a subscription hook.');
+    $hooked = subscribe($user, $query)->getContent();
+    check(!str_contains($hooked, ' = vless,') && substr_count($hooked, ' = ss,') === 4 && $hookCalls === 1,
+        'Never re-query or restore nodes removed by a subscription hook.');
     HookManager::reset();
     HookManager::register('client.subscribe.before', static fn () => HookManager::intercept(response('blocked', 403)));
     try {
@@ -169,12 +180,100 @@ namespace {
         && str_contains($variants, 'Proxy (2) =') && str_contains($variants, 'Proxy (3) =')
         && substr_count($variants, ', skip-cert-verify=true') === 2, 'Skip invalid and unsupported nodes, resolve name collisions and honor explicit certificate policy.');
 
+    $node = static function (string $type, string $name, array $settings, array $fields = []) use ($uuid): array {
+        return array_replace([
+            'type' => $type, 'name' => $name, 'host' => 'node.example.test', 'port' => 443,
+            'password' => $uuid, 'protocol_settings' => $settings,
+        ], $fields);
+    };
+    $realityOptions = [
+        'server_name' => 'sni.example.test',
+        'public_key' => 'dwrjY6KiAMPxKdlF7T4AWFXXBtsxeHCXtBQYeCOdZV4',
+        'short_id' => '0123456789abcdef',
+        'private_key' => 'SYNTHETIC-REALITY-PRIVATE-KEY',
+    ];
+    $matrix = [
+        $node('vless', 'VLESS-RAW', ['network' => 'tcp', 'tls' => 0]),
+        $node('vless', 'VLESS-REALITY', ['network' => 'tcp', 'tls' => 2, 'reality_settings' => $realityOptions, 'flow' => 'xtls-rprx-vision']),
+        $node('vless', 'VLESS-gRPC', ['network' => 'grpc', 'tls' => 1, 'network_settings' => ['serviceName' => 'service', 'multiMode' => true, 'authority' => 'grpc.example.test']]),
+        $node('vless', 'VLESS-XHTTP', ['network' => 'xhttp', 'tls' => 2, 'reality_settings' => $realityOptions,
+            'network_settings' => ['path' => '/split', 'host' => 'cdn.example.test', 'mode' => 'stream-one',
+                'extra' => ['xPaddingBytes' => '100-200', 'xmux' => ['maxConcurrency' => 2]]]]),
+        $node('vless', 'VLESS-Encrypted', ['network' => 'ws', 'encryption' => [
+            'enabled' => true, 'encryption' => 'mlkem768x25519plus.native.0rtt.' . $realityOptions['public_key'],
+            'decryption' => 'SYNTHETIC-VLESS-DECRYPTION-KEY',
+        ], 'flow' => 'xtls-rprx-vision']),
+        $node('vmess', 'VMess-Upgrade', ['network' => 'httpupgrade', 'tls' => 1, 'network_settings' => ['path' => '/upgrade', 'host' => 'up.example.test']]),
+        $node('trojan', 'Trojan-WS', ['network' => 'ws', 'tls' => 1, 'network_settings' => ['path' => '/trojan', 'headers' => ['Host' => 'ws.example.test', 'X-Route' => 'synthetic']]]),
+        $node('trojan', 'Trojan-Upgrade', ['network' => 'httpupgrade', 'tls' => 1, 'network_settings' => ['path' => '/trojan-up', 'host' => 'up.example.test']]),
+        $node('tuic', 'TUIC-4', ['version' => 4, 'tls' => ['server_name' => 'tuic.example.test']]),
+        $node('tuic', 'TUIC-5', ['version' => 5, 'alpn' => ['h3', 'hq'], 'tls' => ['allow_insecure' => true]], ['ports' => '443,15000-15010']),
+        $node('hysteria', 'Hy2-Salamander', ['version' => 2, 'obfs' => ['open' => true, 'password' => 'synthetic-obfs'],
+            'hop_interval' => 18, 'bandwidth' => ['down' => 100]], ['ports' => '20000-20010']),
+        $node('hysteria', 'Hy2-Gecko', ['version' => 2, 'obfs' => ['open' => true, 'type' => 'gecko', 'password' => 'synthetic-gecko']]),
+        $node('shadowsocks', 'SS-Simple-Obfs', ['cipher' => 'xchacha20-ietf-poly1305', 'plugin' => 'obfs-local', 'plugin_opts' => 'obfs=http;obfs-host=ss.example.test;path=/cover']),
+        $node('shadowsocks', 'SS-Shadow-TLS', ['cipher' => 'aes-128-gcm', 'plugin' => 'shadow-tls', 'plugin_opts' => 'host=cover.example.test;password=synthetic-wrapper;version=3']),
+        $node('anytls', 'AnyTLS', ['tls' => ['server_name' => 'any.example.test']]),
+        $node('socks', 'SOCKS-TLS', ['tls' => 1, 'tls_settings' => ['server_name' => 'socks.example.test']]),
+        $node('http', 'HTTPS-Proxy', ['tls' => 1, 'tls_settings' => ['server_name' => 'http.example.test']]),
+    ];
+    $unsupported = [
+        $node('vless', 'KCP-unsupported', ['network' => 'kcp']),
+        $node('vless', 'gRPC-clear-unsupported', ['network' => 'grpc']),
+        $node('vless', 'XHTTP-split-unsupported', ['network' => 'xhttp', 'network_settings' => ['extra' => ['downloadSettings' => ['address' => 'download.example.test']]]]),
+        $node('trojan', 'Trojan-REALITY-unsupported', ['tls' => 2, 'reality_settings' => $realityOptions]),
+        $node('vmess', 'VMess-gRPC-unsupported', ['network' => 'grpc', 'tls' => 1]),
+        $node('hysteria', 'Hy1-unsupported', ['version' => 1]),
+        $node('shadowsocks', 'SS2022-ChaCha-unsupported', ['cipher' => '2022-blake3-chacha20-poly1305']),
+        $node('shadowsocks', 'SS-v2ray-plugin-unsupported', ['cipher' => 'aes-128-gcm', 'plugin' => 'v2ray-plugin']),
+        $node('naive', 'Naive-unsupported', []),
+        $node('mieru', 'Mieru-unsupported', []),
+    ];
+    $matrixUser = array_replace($user, ['servers' => array_merge($matrix, $unsupported)]);
+    $matrixBody = subscribe($matrixUser, $query)->getContent();
+    check($matrixBody === subscribe($matrixUser, 'token=synthetic-token', 'Surge/6.12.0')->getContent(),
+        'Semantic-version User-Agent exports Hysteria 2 like an explicit Surge flag.');
+    foreach ($matrix as $entry) {
+        check(str_contains($matrixBody, $entry['name'] . ' = ') && str_contains($matrixBody, ', ' . $entry['name']),
+            'Export and group node ' . $entry['name']);
+    }
+    foreach ($unsupported as $entry) {
+        check(!str_contains($matrixBody, $entry['name']), 'Do not emit or group incompatible node ' . $entry['name']);
+    }
+    foreach ([
+        'flow=xtls-rprx-vision', 'reality-public-key=' . $realityOptions['public_key'], 'reality-short-id=0123456789abcdef',
+        'grpc=true, grpc-service-name=service, grpc-mode=multi, grpc-authority=grpc.example.test',
+        'xhttp-mode=stream-one, xhttp-padding-bytes=100-200, xhttp-xmux-max-concurrency=2',
+        'encryption=mlkem768x25519plus.native.0rtt.', 'ws-http-upgrade=true, ws-path=/upgrade, ws-headers=Host:up.example.test',
+        'ws-headers=Host:ws.example.test|X-Route:synthetic', 'TUIC-4 = tuic,', 'TUIC-5 = tuic-v5,',
+        'alpn="h3,hq"', 'port-hopping="443;15000-15010"', 'salamander-password=synthetic-obfs', 'port-hopping-interval=18',
+        'gecko-password=synthetic-gecko', 'encrypt-method=xchacha20-ietf-poly1305', 'obfs-host=ss.example.test',
+        'shadow-tls-version=3,shadow-tls-password=synthetic-wrapper,shadow-tls-sni=cover.example.test',
+        'SOCKS-TLS = socks5-tls,', 'HTTPS-Proxy = https,',
+    ] as $expected) {
+        check(str_contains($matrixBody, $expected), 'Map Surge option ' . $expected);
+    }
+    check(!str_contains($matrixBody, 'PRIVATE-KEY') && !str_contains($matrixBody, 'DECRYPTION-KEY'), 'Never export server-side keys.');
+    check(subscribe(array_replace($user, ['servers' => $unsupported]), $query)->getStatusCode() === 422,
+        'Return an error instead of publishing a profile with empty proxy groups.');
+
+    $ech = $node('trojan', 'ECH-Trojan', ['tls' => 1, 'tls_settings' => [
+        'ech' => ['enabled' => true, 'config' => "-----BEGIN ECH CONFIGS-----\nAEX+DQBBpQAgACB=\n-----END ECH CONFIGS-----", 'key' => 'SYNTHETIC-ECH-PRIVATE-KEY'],
+    ], 'utls' => ['enabled' => true, 'fingerprint' => 'chrome']]);
+    $echBody = subscribe(array_replace($user, ['servers' => [$ech]]), $query)->getContent();
+    check(str_contains($echBody, 'ech-config=AEX+DQBBpQAgACB=, client-fingerprint=chromium-155')
+        && !str_contains($echBody, 'SYNTHETIC-ECH-PRIVATE-KEY'), 'Map public ECH and an explicit TLS fingerprint only.');
+
     $genericUser = array_replace($user, ['servers' => [$plain, $ss]]);
     $beforeCleanup = subscribe($genericUser, 'token=synthetic-token', 'v2rayng/1.9.6')->getContent();
+    $combined = subscribe(array_replace($user, ['servers' => array_merge($servers, $matrix, $unsupported)]), $query)->getContent();
     $plugin->cleanup();
     check(!app()->bound(Surge::class) && subscribe($user, $query)->getContent() === $native, 'Restore the native binding on plugin disable.');
     check($beforeCleanup === subscribe($genericUser, 'token=synthetic-token', 'v2rayng/1.9.6')->getContent()
         && str_contains(base64_decode($beforeCleanup), 'vless://'), 'Other client formats stay on the original exporter.');
 
+    if (isset($argv[2])) {
+        file_put_contents($argv[2], $combined);
+    }
     echo "Surge subscription regressions passed.\n";
 }
