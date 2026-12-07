@@ -1,0 +1,9 @@
+{
+  "name": "Surge VLESS WebSocket 订阅",
+  "code": "surge_vless",
+  "version": "1.0.0",
+  "type": "feature",
+  "description": "在 Xboard 的 Surge 订阅中导出 VLESS WebSocket 节点，支持有 TLS 和无 TLS 的连接。",
+  "author": "Xboard Plugin",
+  "config": {}
+}

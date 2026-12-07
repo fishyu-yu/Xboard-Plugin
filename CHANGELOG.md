@@ -3,6 +3,11 @@
 版本以每个插件的 `config.json` 为准，分别采用 SemVer 和 `<插件目录>/v<版本>` 标签。
 本记录不把本地模拟测试等同于生产验收，也不追溯撤销旧版本已合法授予的许可。
 
+## 2026-12-07 — SurgeVless 1.0.0
+
+- 在 Xboard 的 Surge 订阅和策略组中导出有 TLS 或无 TLS 的 VLESS WebSocket 节点，保留 WebSocket 路径、握手请求头、SNI 和证书校验设置。
+- 兼容 Surge iOS 6.0.0+ 和 Mac 6.12.0+。沿用现有订阅入口与账户权限，无数据库迁移。
+
 ## 2026-11-20 — WhaleLoginDevices 1.0.0
 
 - 新增可从 Xboard 后台上传的「Whale 登录设备」插件，无需修改 Xboard 核心或升级 Whale Theme 2.1.7。不与旧源码补丁同时使用。

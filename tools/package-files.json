@@ -68,6 +68,14 @@
     "config.json",
     "database/migrations/2026_11_20_000002_create_whale_login_devices_table.php"
   ],
+  "SurgeVless": [
+    "Plugin.php",
+    "README.md",
+    "SurgeProtocol.php",
+    "THIRD_PARTY_NOTICES.md",
+    "VlessWebSocket.php",
+    "config.json"
+  ],
   "RealNameVerify": [
     "Commands/ResetVerification.php",
     "Commands/SyncVerifications.php",
