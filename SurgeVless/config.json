@@ -1,0 +1,9 @@
+{
+  "name": "Surge 订阅兼容",
+  "code": "surge_vless",
+  "version": "1.1.0",
+  "type": "feature",
+  "description": "为 Xboard 的 Surge 订阅补齐 VLESS、TUIC、Hysteria 2、Trojan、VMess 和 Shadowsocks 的协议与参数映射。",
+  "author": "Xboard Plugin",
+  "config": {}
+}

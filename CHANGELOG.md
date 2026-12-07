@@ -3,6 +3,17 @@
 版本以每个插件的 `config.json` 为准，分别采用 SemVer 和 `<插件目录>/v<版本>` 标签。
 本记录不把本地模拟测试等同于生产验收，也不追溯撤销旧版本已合法授予的许可。
 
+## 2026-12-07 — SurgeVless 1.1.0
+
+- 补齐 VLESS TCP、HTTPUpgrade、gRPC、XHTTP 以及可组合的 REALITY、Vision 和 VLESS Encryption；新增 TUIC v4/v5。
+- 修复 Trojan、VMess 的传输导出和 Hysteria 2 的版本判断、混淆、端口跳跃；补齐 Surge 支持的 Shadowsocks 加密方式及 simple-obfs、Shadow TLS。
+- Surge 策略组只引用成功导出的节点。含支持节点的托管配置均保留 Surge 格式及请求筛选参数。配置调整无需数据库迁移。
+
+## 2026-12-07 — SurgeVless 1.0.0
+
+- 在 Xboard 的 Surge 订阅和策略组中导出有 TLS 或无 TLS 的 VLESS WebSocket 节点，保留 WebSocket 路径、握手请求头、SNI 和证书校验设置。
+- 兼容 Surge iOS 6.0.0+ 和 Mac 6.12.0+。沿用现有订阅入口与账户权限，无数据库迁移。
+
 ## 2026-11-20 — WhaleLoginDevices 1.0.0
 
 - 新增可从 Xboard 后台上传的「Whale 登录设备」插件，无需修改 Xboard 核心或升级 Whale Theme 2.1.7。不与旧源码补丁同时使用。

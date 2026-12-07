@@ -1,6 +1,6 @@
 # Xboard 插件
 
-面向 Xboard 官方插件系统的六个功能插件，可按需安装，不需要一次启用全部插件。本仓库不包含完整 Xboard，也不修改 Xboard 核心或主题源码。
+面向 Xboard 官方插件系统的七个功能插件，可按需安装，不需要一次启用全部插件。本仓库不包含完整 Xboard，也不修改 Xboard 核心或主题源码。
 
 本项目按**私有仓库、专有软件**方式维护；本次发布中自有且有权重新许可的代码适用 [LICENSE](LICENSE)。第三方代码、图标及商标保留各自权利和许可，详见 [第三方声明](THIRD_PARTY_NOTICES.md)。历史版本已经合法授予的 MIT 权利不会因本次版本或许可调整而被撤销。
 
@@ -14,6 +14,7 @@
 | Didit 实名认证 / `RealNameVerify` | **1.2.0** | 按用户设置实名要求；可与订阅拦截插件联动。 | **仅 HTTP 节点同步**，需要 Didit v3 live 工作流、API Key、Webhook Secret、同源 HTTPS 用户中心、调度及数据库迁移权限 | [上线限制与完整配置](RealNameVerify/README.md) |
 | 订阅拦截与引导 / `SubscriptionGuard` | **1.0.0** | 套餐到期、流量用尽或未完成必需实名时，只下发无效 SS 提示节点；浏览器打开订阅链接时跳转到指定页面。 | 官方订阅钩子与 `protocols.manager`；实名联动需要 RealNameVerify 1.2.0+ | [安装与客户端兼容范围](SubscriptionGuard/README.md) |
 | Whale 登录设备 / `WhaleLoginDevices` | **1.0.0** | 在原接口显示有效登录会话、App/Web 来源与可选登录 IP，支持撤销当前会话 | 支持后台上传 ZIP 与 Sanctum 的 Xboard、插件迁移权限；不与旧源码补丁同时使用 | [安装、IP 开关与验证范围](WhaleLoginDevices/README.md) |
+| Surge 订阅兼容 / `SurgeVless` | **1.1.0** | 补齐 VLESS、TUIC、Hysteria 2、Trojan、VMess 和 Shadowsocks 导出与策略组映射 | Surge iOS 6.0.0+ 或 Mac 6.12.0+；部分 TLS 参数需更高版本 | [安装与协议对照](SurgeVless/README.md) |
 
 旧版 Xboard、缺少相应插件钩子的版本及第三方分支，均需按各插件文档在实际站点验收。
 
@@ -39,6 +40,7 @@
 | `RealNameVerify-1.2.0.zip` | `RealNameVerify-1.2.0.zip.sha256` |
 | `SubscriptionGuard-1.0.0.zip` | `SubscriptionGuard-1.0.0.zip.sha256` |
 | `WhaleLoginDevices-1.0.0.zip` | `WhaleLoginDevices-1.0.0.zip.sha256` |
+| `SurgeVless-1.1.0.zip` | `SurgeVless-1.1.0.zip.sha256` |
 
 最新版合集发布页应同时提供全部插件 ZIP 和各自的校验文件。尚未发布的版本可按[本地打包](#本地打包)说明生成。实名插件从 1.1.0 升级到 1.2.0 不增加迁移；从更旧版本升级仍需执行此前的迁移。
 
@@ -66,8 +68,9 @@ sha256sum -c SubscriptionPage-1.0.14.zip.sha256
    | `plugins/RealNameVerify/` | `real_name_verify` |
    | `plugins/SubscriptionGuard/` | `subscription_guard` |
    | `plugins/WhaleLoginDevices/` | `whale_login_devices` |
+   | `plugins/SurgeVless/` | `surge_vless` |
 
-4. **检查迁移和配置。** SubscriptionPage 和 SubscriptionGuard 不需要数据库迁移；其余四个插件有自己的迁移，需由 Xboard 插件安装 / 升级流程执行并具备数据库权限。确认迁移成功后再启用，失败时查看站点日志，不要手工猜测建表。TelegramCheckin 保存签到流水；RenewalBilling 保存账单、收据、投递状态并安装邮件模板；RealNameVerify 保存认证状态；WhaleLoginDevices 保存登录元数据，IP 记录默认关闭。
+4. **检查迁移和配置。** SubscriptionPage、SubscriptionGuard 和 SurgeVless 无需数据库迁移。TelegramCheckin、RenewalBilling、RealNameVerify 和 WhaleLoginDevices 由 Xboard 插件安装或升级流程执行各自的迁移，需要数据库权限。确认迁移成功后再启用，失败时查看站点日志。TelegramCheckin 保存签到流水，RenewalBilling 保存账单、收据、投递状态并安装邮件模板，RealNameVerify 保存认证状态，WhaleLoginDevices 保存登录元数据且默认关闭 IP 记录。
 5. **重载工作进程。** 按站点已有部署方式重载 PHP / PHP-FPM / Octane 以及相关队列 / Horizon 工作进程，确保新文件和插件钩子被加载。RealNameVerify 启用前未加载插件的旧 worker 不能靠配置刷新自动补上门禁；不要重新启动已停用的 WS daemon。账单与实名插件还要求 Xboard 定时调度持续正常运行。
 6. **清理缓存并做站点验收。** 不要在 CDN / 反向代理强制缓存订阅路径、`/billing/`、认证页或认证 API；实名主题引导还需要清除已有用户中心根 HTML 缓存。用受控测试账户检查浏览器、实际订阅客户端、Bot 私聊、邮件链接及相关门禁，再按业务流程上线。
 
