@@ -12,6 +12,7 @@ $codes = [
     'RenewalBilling' => 'renewal_billing',
     'RealNameVerify' => 'real_name_verify',
     'SubscriptionGuard' => 'subscription_guard',
+    'WhaleDevices' => 'whale_devices',
     'WhaleLoginDevices' => 'whale_login_devices',
     'SurgeVless' => 'surge_vless',
 ];
@@ -66,6 +67,7 @@ $requiredFiles = match ($plugin) {
     'TelegramCheckin' => ['config.json', 'Plugin.php', 'README.md', 'Support/Reward.php', 'database/migrations/2026_10_26_000001_create_telegram_checkin_logs.php'],
     'RenewalBilling' => ['config.json', 'Plugin.php', 'README.md', 'Support/Billing.php', 'Jobs/DeliverBillingMail.php', 'Controllers/BillingController.php', 'routes/web.php', 'resources/views/invoice.blade.php', 'resources/views/receipt.blade.php', 'database/migrations/2026_10_26_000001_create_renewal_billing_tables.php'],
     'SubscriptionGuard' => ['config.json', 'Plugin.php', 'README.md', 'Support/BlockedSubscription.php'],
+    'WhaleDevices' => ['config.json', 'Plugin.php', 'README.md', 'OnlineDevices.php'],
     'WhaleLoginDevices' => ['config.json', 'Plugin.php', 'README.md', 'RouteScope.php', 'SessionMiddleware.php', 'Sessions.php', 'database/migrations/2026_11_20_000002_create_whale_login_devices_table.php'],
     'SurgeVless' => ['config.json', 'Plugin.php', 'README.md', 'SurgeProtocol.php', 'SurgeProxy.php', 'XrayOptions.php', 'THIRD_PARTY_NOTICES.md'],
     'RealNameVerify' => [
