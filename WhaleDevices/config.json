@@ -1,0 +1,9 @@
+{
+  "name": "Whale 在线设备",
+  "code": "whale_devices",
+  "version": "1.0.0",
+  "type": "feature",
+  "author": "Whale Network",
+  "description": "按需在当前用户的订阅信息中提供近 300 秒的在线 IP 统计、可见节点名称及当前登录会话 ID。只读，无需修改核心。",
+  "config": {}
+}

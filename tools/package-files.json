@@ -59,6 +59,12 @@
     "Support/BlockedSubscription.php",
     "config.json"
   ],
+  "WhaleDevices": [
+    "OnlineDevices.php",
+    "Plugin.php",
+    "README.md",
+    "config.json"
+  ],
   "WhaleLoginDevices": [
     "Plugin.php",
     "README.md",

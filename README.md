@@ -1,6 +1,6 @@
 # Xboard 插件
 
-面向 Xboard 官方插件系统的七个功能插件，可按需安装，不需要一次启用全部插件。本仓库不包含完整 Xboard，也不修改 Xboard 核心或主题源码。
+面向 Xboard 官方插件系统的八个功能插件，可按需安装，不需要一次启用全部插件。本仓库不包含完整 Xboard，也不修改 Xboard 核心或主题源码。
 
 本项目按**私有仓库、专有软件**方式维护；本次发布中自有且有权重新许可的代码适用 [LICENSE](LICENSE)。第三方代码、图标及商标保留各自权利和许可，详见 [第三方声明](THIRD_PARTY_NOTICES.md)。历史版本已经合法授予的 MIT 权利不会因本次版本或许可调整而被撤销。
 
@@ -13,6 +13,7 @@
 | 续费账单与收据 / `RenewalBilling` | **1.0.1** | 生成续费账单、邮件提醒及付款收据，付款仍交给 Xboard | 可访问的 HTTPS `app_url`、SMTP、定时调度、`send_email` 队列、数据库迁移权限 | [安装、账单与邮件要求](RenewalBilling/README.md) |
 | Didit 实名认证 / `RealNameVerify` | **1.2.0** | 按用户设置实名要求；可与订阅拦截插件联动。 | **仅 HTTP 节点同步**，需要 Didit v3 live 工作流、API Key、Webhook Secret、同源 HTTPS 用户中心、调度及数据库迁移权限 | [上线限制与完整配置](RealNameVerify/README.md) |
 | 订阅拦截与引导 / `SubscriptionGuard` | **1.0.0** | 套餐到期、流量用尽或未完成必需实名时，只下发无效 SS 提示节点；浏览器打开订阅链接时跳转到指定页面。 | 官方订阅钩子与 `protocols.manager`；实名联动需要 RealNameVerify 1.2.0+ | [安装与客户端兼容范围](SubscriptionGuard/README.md) |
+| Whale 在线设备 / `WhaleDevices` | **1.0.0** | 在订阅信息中按需显示当前用户近 300 秒在线 IP 和当前会话 ID，只读 | 官方订阅响应钩子、Sanctum 及节点设备上报；无需登录设备插件 | [安装、卸载与 API 契约](WhaleDevices/README.md) |
 | Whale 登录设备 / `WhaleLoginDevices` | **1.0.0** | 在原接口显示有效登录会话、App/Web 来源与可选登录 IP，支持撤销当前会话 | 支持后台上传 ZIP 与 Sanctum 的 Xboard、插件迁移权限；不与旧源码补丁同时使用 | [安装、IP 开关与验证范围](WhaleLoginDevices/README.md) |
 | Surge 订阅兼容 / `SurgeVless` | **1.1.0** | 补齐 VLESS、TUIC、Hysteria 2、Trojan、VMess 和 Shadowsocks 导出与策略组映射 | Surge iOS 6.0.0+ 或 Mac 6.12.0+；部分 TLS 参数需更高版本 | [安装与协议对照](SurgeVless/README.md) |
 
@@ -39,6 +40,7 @@
 | `RenewalBilling-1.0.1.zip` | `RenewalBilling-1.0.1.zip.sha256` |
 | `RealNameVerify-1.2.0.zip` | `RealNameVerify-1.2.0.zip.sha256` |
 | `SubscriptionGuard-1.0.0.zip` | `SubscriptionGuard-1.0.0.zip.sha256` |
+| `WhaleDevices-1.0.0.zip` | `WhaleDevices-1.0.0.zip.sha256` |
 | `WhaleLoginDevices-1.0.0.zip` | `WhaleLoginDevices-1.0.0.zip.sha256` |
 | `SurgeVless-1.1.0.zip` | `SurgeVless-1.1.0.zip.sha256` |
 
@@ -67,10 +69,11 @@ sha256sum -c SubscriptionPage-1.0.14.zip.sha256
    | `plugins/RenewalBilling/` | `renewal_billing` |
    | `plugins/RealNameVerify/` | `real_name_verify` |
    | `plugins/SubscriptionGuard/` | `subscription_guard` |
+   | `plugins/WhaleDevices/` | `whale_devices` |
    | `plugins/WhaleLoginDevices/` | `whale_login_devices` |
    | `plugins/SurgeVless/` | `surge_vless` |
 
-4. **检查迁移和配置。** SubscriptionPage、SubscriptionGuard 和 SurgeVless 无需数据库迁移。TelegramCheckin、RenewalBilling、RealNameVerify 和 WhaleLoginDevices 由 Xboard 插件安装或升级流程执行各自的迁移，需要数据库权限。确认迁移成功后再启用，失败时查看站点日志。TelegramCheckin 保存签到流水，RenewalBilling 保存账单、收据、投递状态并安装邮件模板，RealNameVerify 保存认证状态，WhaleLoginDevices 保存登录元数据且默认关闭 IP 记录。
+4. **检查迁移和配置。** SubscriptionPage、SubscriptionGuard、WhaleDevices 和 SurgeVless 无需数据库迁移。TelegramCheckin、RenewalBilling、RealNameVerify 和 WhaleLoginDevices 由 Xboard 插件安装或升级流程执行各自的迁移，需要数据库权限。确认迁移成功后再启用，失败时查看站点日志。TelegramCheckin 保存签到流水，RenewalBilling 保存账单、收据、投递状态并安装邮件模板，RealNameVerify 保存认证状态，WhaleLoginDevices 保存登录元数据且默认关闭 IP 记录。
 5. **重载工作进程。** 按站点已有部署方式重载 PHP / PHP-FPM / Octane 以及相关队列 / Horizon 工作进程，确保新文件和插件钩子被加载。RealNameVerify 启用前未加载插件的旧 worker 不能靠配置刷新自动补上门禁；不要重新启动已停用的 WS daemon。账单与实名插件还要求 Xboard 定时调度持续正常运行。
 6. **清理缓存并做站点验收。** 不要在 CDN / 反向代理强制缓存订阅路径、`/billing/`、认证页或认证 API；实名主题引导还需要清除已有用户中心根 HTML 缓存。用受控测试账户检查浏览器、实际订阅客户端、Bot 私聊、邮件链接及相关门禁，再按业务流程上线。
 
@@ -113,13 +116,13 @@ npm ci
 
 ### PHP 与 JavaScript 测试
 
-运行全部五个插件的 PHP 测试：
+运行默认 PHP 测试组和打包回归：
 
 ```bash
 composer test:all
 ```
 
-`test:all` 分别启动五个独立 PHP 插件测试入口，避免各插件的模型 / 类替身互相污染，并运行 `test:package` 的隔离打包回归；实名认证运行器还会把自己的九套测试分进程执行。也可单独运行：
+`test:all` 分别启动六个独立 PHP 插件测试入口，避免各插件的模型 / 类替身互相污染，并运行 `test:package` 的隔离打包回归；实名认证运行器还会把自己的九套测试分进程执行。也可单独运行：
 
 ```bash
 composer test:subscription
@@ -142,6 +145,10 @@ composer test:subscription-guard
 ```
 
 ```bash
+composer test:whale-devices
+```
+
+```bash
 composer test:package
 ```
 
@@ -158,6 +165,18 @@ npm test
 ```
 
 它运行 `node --test tests/realname/auth.test.cjs`；原有 `npm run test:realname:js` 入口也保留。它不启动浏览器，也不访问 Didit。
+
+### Whale 在线设备集成测试
+
+`composer test:whale-devices` 覆盖聚合逻辑，已纳入 `test:all`。实际 ZIP 的集成测试单独运行，使用下节所述的独立 Xboard 源码、对应锁定依赖、内存 SQLite 和 Redis 测试替身，不会连接生产数据。已核对官方 `935522d` 和 [`d826a3b`](https://github.com/cedar2025/Xboard/commit/d826a3b32f73bde24acce2a3ab033c6538ce121d)。
+
+```bash
+php tools/package.php WhaleDevices
+```
+
+```bash
+composer test:whale-devices:integration -- /path/to/xboard /path/to/xboard/vendor/autoload.php dist/WhaleDevices-1.0.0.zip
+```
 
 ### Whale 登录设备集成测试
 
@@ -239,6 +258,10 @@ php tools/package.php RealNameVerify
 
 ```bash
 php tools/package.php SubscriptionGuard
+```
+
+```bash
+php tools/package.php WhaleDevices
 ```
 
 ```bash

@@ -3,6 +3,11 @@
 版本以每个插件的 `config.json` 为准，分别采用 SemVer 和 `<插件目录>/v<版本>` 标签。
 本记录不把本地模拟测试等同于生产验收，也不追溯撤销旧版本已合法授予的许可。
 
+## 2026-12-13 — WhaleDevices 1.0.0
+
+- 新增独立的 Whale 在线设备插件。仅在已认证用户主动请求 `getSubscribe?whale_devices=summary` 或 `detail` 时返回在线 IP 统计；详情附最近 100 项、可见节点名及当前个人会话 ID。
+- 只读当前用户最近 300 秒的设备上报，按规范化 IP 跨节点去重。在线状态不可用时仍可识别当前会话。不改核心、主题或会话接口，无数据库迁移，不依赖 WhaleLoginDevices。
+
 ## 2026-12-07 — SurgeVless 1.1.0
 
 - 补齐 VLESS TCP、HTTPUpgrade、gRPC、XHTTP 以及可组合的 REALITY、Vision 和 VLESS Encryption；新增 TUIC v4/v5。
