@@ -1,0 +1,75 @@
+name: Plugin CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plugins:
+    name: PHP, JavaScript, Chromium and plugin ZIPs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, curl, dom, mbstring, pdo_sqlite, zip
+          tools: composer:2
+          coverage: none
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: |
+          composer validate --no-check-publish
+          composer install --no-interaction --no-progress --prefer-dist
+          composer check-platform-reqs
+          npm ci
+      - name: Run PHP and JavaScript suites
+        run: |
+          composer test:all
+          npm test
+      - name: Build and verify all plugin archives
+        run: |
+          for config in */config.json; do
+            plugin=${config%/config.json}
+            php tools/package.php "$plugin"
+            php tools/package.php "$plugin" --check
+          done
+          cd dist
+          sha256sum --check *.zip.sha256
+      - name: Install Chromium and Chinese fonts
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Test subscription and verification pages
+        env:
+          PREVIEW_URL: http://127.0.0.1:8788
+          REALNAME_PREVIEW_URL: http://127.0.0.1:8790
+          BROWSER_CHANNEL: chromium
+        run: |
+          php -S 127.0.0.1:8788 tests/preview.php > "$RUNNER_TEMP/subscription.log" 2>&1 &
+          subscription=$!
+          php -S 127.0.0.1:8790 tests/realname/preview.php > "$RUNNER_TEMP/realname.log" 2>&1 &
+          realname=$!
+          trap 'kill "$subscription" "$realname" 2>/dev/null || true' EXIT
+          for url in "$PREVIEW_URL" "$REALNAME_PREVIEW_URL/real-name-verify"; do
+            curl --retry 10 --retry-connrefused --retry-delay 1 --max-time 10 -fsS "$url" -o /dev/null
+          done
+          npm run test:browser
+          npm run test:realname:browser

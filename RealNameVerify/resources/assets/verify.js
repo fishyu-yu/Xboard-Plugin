@@ -11,6 +11,10 @@
     const byId = function (id) { return document.getElementById(id); };
     const ui = {
         card: byId('verification-card'),
+        guide: document.querySelector('.verification-guide'),
+        pageTitle: byId('page-title'),
+        steps: byId('guide-steps'),
+        primaryIcon: byId('primary-icon'),
         badge: byId('state-badge'),
         successIcon: byId('success-icon'),
         heading: byId('state-heading'),
@@ -261,7 +265,7 @@
         if (current.verified) return { badge: '已完成', title: '实名认证已完成', description: '当前账户已通过实名认证，可以前往用户中心继续使用。', success: true };
         if (!current.required) return { badge: '无需认证', title: '当前账户无需认证', description: '你可以直接前往用户中心使用账户服务。' };
         const copy = {
-            unverified: { badge: '待认证', title: '完成实名认证，继续使用', description: '当前账户需要先完成实名认证，才能购买或使用其他账户功能。' },
+            unverified: { badge: '待认证', title: '完成实名认证，继续使用', description: '认证通过后，即可购买套餐和使用订阅。' },
             pending: { badge: '进行中', title: '认证尚未完成', description: '请继续在 Didit 完成证件与人脸验证。完成后返回此页刷新状态。' },
             review: { badge: '审核中', title: '认证正在审核', description: 'Didit 正在审核本次认证。你可以稍后刷新状态，确认审核结果。' },
             declined: { badge: '未通过', title: '本次认证未通过', description: '请确认使用本人有效证件，并按 Didit 的拍摄要求操作。若仍有申请次数，可以重新申请。' },
@@ -277,7 +281,7 @@
         if (screen === 'login') return {
             badge: '需登录',
             title: authExpired ? '请重新登录' : '登录后查看认证状态',
-            description: authExpired ? '当前登录状态已失效。重新登录后，再回来继续实名认证。' : '本站需要确认你的账户，才能读取认证要求或创建认证会话。'
+            description: authExpired ? '当前登录状态已失效。重新登录后，再回来继续实名认证。' : '在 App 内请返回认证页继续。使用网页版时，请先登录。'
         };
         if (screen === 'error') {
             if (failedAction === 'session') return { badge: '暂不可用', title: '暂时无法新建认证会话', description: '本次创建流程未完成，请根据下方原因排查。重试读取状态不会再次创建会话。' };
@@ -348,6 +352,16 @@
             label = '刷新认证状态';
         }
 
+        // The native app opens this same public URL for instructions without sharing panel credentials.
+        const reading = screen === 'login' && !authExpired;
+        if (reading && ui.card.previousElementSibling !== ui.guide) ui.card.before(ui.guide);
+        if (!reading && ui.card.nextElementSibling !== ui.guide) ui.card.after(ui.guide);
+        setText(ui.pageTitle, reading ? '认证说明' : '实名认证');
+        ui.steps.hidden = screen === 'disabled' || (hasStatus && !restricted);
+        ui.privacy.target = reading ? '_self' : '_blank';
+        const icon = primaryAction === 'refresh' || primaryAction === 'retry' ? 'refresh'
+            : primaryAction === 'start' || primaryAction === 'resume' ? 'link' : 'arrow';
+        ui.primaryIcon.setAttribute('href', '#icon-' + icon);
         setText(ui.badge, model.badge);
         ui.badge.classList.toggle('is-success', Boolean(model.success));
         ui.successIcon.toggleAttribute('hidden', !model.success);
@@ -356,6 +370,7 @@
         const message = hasStatus ? current.message : '';
         setText(ui.serviceMessage, message);
         ui.serviceMessage.hidden = !message || message === model.description || (hasStatus && current.state === 'unverified');
+        ui.description.hidden = !ui.serviceMessage.hidden;
 
         let notice = noticeMessage;
         if (hasStatus && current.verification_url !== null && !diditUrl(current.verification_url)) {
@@ -406,7 +421,6 @@
         ui.footerLogout.disabled = Boolean(busy);
         setText(ui.footerLogout, busy === 'logout' ? '正在退出…' : '退出登录');
         ui.card.dataset.state = hasStatus ? (current.verified ? 'approved' : current.required ? current.state : 'exempt') : screen;
-        ui.card.classList.toggle('is-working', Boolean(busy));
         ui.card.setAttribute('aria-busy', String(Boolean(busy) || screen === 'loading'));
     }
 

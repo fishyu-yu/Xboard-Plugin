@@ -25,7 +25,7 @@ final class ThemePage
         $logo = self::logo(self::text($saved['logo_url'] ?? null)) ?? self::logo(self::text(admin_setting('logo', '')));
         $appearance = $saved['appearance'] ?? 'system';
         return [
-            'brand' => $brand,
+            'brand' => strcasecmp($brand, 'Whale Network') === 0 ? 'Whale Network Inc.' : $brand,
             'logo' => $logo,
             'appearance' => in_array($appearance, ['light', 'dark'], true) ? $appearance : 'system',
             'imageSources' => self::imageSources($logo),

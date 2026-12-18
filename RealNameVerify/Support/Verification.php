@@ -484,16 +484,16 @@ final class Verification
             $canResume = $url !== null;
         }
         $message = match ($providerStatus) {
-            VerificationStatus::NOT_STARTED => '认证会话已创建，请继续完成认证。',
-            VerificationStatus::IN_PROGRESS => '认证进行中，完成后请刷新结果。',
-            VerificationStatus::AWAITING_USER => '认证需要您继续操作，请返回原认证会话。',
-            VerificationStatus::RESUBMITTED => '认证需要重新提交指定材料，请继续原认证会话。',
-            VerificationStatus::IN_REVIEW => '认证正在人工审核，请稍后刷新结果。',
-            VerificationStatus::APPROVED => '实名认证已通过。',
-            VerificationStatus::DECLINED => '本次认证未通过，可在次数允许时重新认证。',
-            VerificationStatus::ABANDONED => '本次认证已中止，可重新开始认证。',
-            VerificationStatus::EXPIRED, VerificationStatus::KYC_EXPIRED => '本次认证已过期，请重新认证。',
-            default => $hasSession ? '暂时无法确认认证状态，请刷新后重试。' : '请先完成实名认证后再使用用户服务。',
+            VerificationStatus::NOT_STARTED => '已为你保留本次申请，继续认证不占用新次数。',
+            VerificationStatus::IN_PROGRESS => '请继续完成证件和人脸验证。已完成拍摄？请刷新认证结果。',
+            VerificationStatus::AWAITING_USER => '请继续上次认证，按提示补充资料。',
+            VerificationStatus::RESUBMITTED => '请继续上次认证，重新提交指定材料。',
+            VerificationStatus::IN_REVIEW => '资料已提交人工审核，请稍后刷新结果，无需重复申请。',
+            VerificationStatus::APPROVED => '认证完成，可以继续使用账户服务。',
+            VerificationStatus::DECLINED => '请确认使用本人有效证件，拍摄时避免反光或遮挡。',
+            VerificationStatus::ABANDONED => '上次认证已中止。请确认摄像头可用后再申请。',
+            VerificationStatus::EXPIRED, VerificationStatus::KYC_EXPIRED => '上次申请已过期，原链接不再有效。',
+            default => $hasSession ? '暂时无法确认认证状态，请刷新后重试。' : '请准备本人有效证件，在光线充足的地方使用摄像头完成验证。',
         };
         if ($manual === 'approved') {
             // The provider status stays visible, but only the administrator decision governs access.

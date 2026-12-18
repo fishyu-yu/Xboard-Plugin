@@ -45,7 +45,7 @@ async function login(page, scenario, options = '') {
         const firstRead = apiRequests.find(request => request.url().endsWith('/status'));
         equal(firstRead.headers().authorization, 'Bearer realname-preview-panel-token', 'Whale Authorization is preserved exactly');
         okay(!firstRead.url().includes('panel-token'), 'credential never enters API URL');
-        equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(255, 255, 255)', 'Whale portal light background');
+        equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(245, 245, 245)', 'Whale portal light background');
         await page.screenshot({ path: path.join(output, 'realname-unverified-desktop.png'), fullPage: true });
         await page.locator('#verification-consent').check();
         equal(await page.locator('#primary-action').isEnabled(), true, 'explicit consent enables creation');
@@ -96,7 +96,7 @@ async function login(page, scenario, options = '') {
         await page.screenshot({ path: path.join(output, 'realname-unverified-mobile.png'), fullPage: true });
         await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
         await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
-        equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(18, 20, 22)', 'Whale dark palette follows system preference without reload');
+        equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(10, 10, 10)', 'Whale dark palette follows system preference without reload');
         equal(await page.locator('#primary-action').evaluate(element => getComputedStyle(element).transitionDuration), '0s', 'reduced-motion disables transitions');
         await page.screenshot({ path: path.join(output, 'realname-unverified-dark.png'), fullPage: true });
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });

@@ -1,7 +1,7 @@
 {
   "name": "Didit 实名认证",
   "code": "real_name_verify",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "type": "feature",
   "description": "在后台按用户设置 Didit 实名认证要求。默认无需认证。仅支持 HTTP 节点同步，启用前请阅读安装说明。",
   "author": "Xboard Plugin",

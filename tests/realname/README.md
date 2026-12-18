@@ -134,4 +134,4 @@ BROWSER_CHANNEL=msedge npm run test:realname:browser
 php tools/package.php RealNameVerify
 ```
 
-输出 `dist/RealNameVerify-1.2.0.zip` 及 `.sha256`，检查包内必需文件。公开路由脚本由插件自身读取本地资源提供。
+输出 `dist/RealNameVerify-1.2.1.zip` 及 `.sha256`，检查包内必需文件。公开路由脚本由插件自身读取本地资源提供。

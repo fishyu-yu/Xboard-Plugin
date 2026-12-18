@@ -157,7 +157,7 @@
             const profile = menu.querySelector('a[href$="/profile"]');
             const preferences = menu.querySelector('.portal-menu-preferences');
             const logoutButton = menu.querySelector('.portal-logout');
-            if (profile && profile.parentNode === menu) profile.insertAdjacentElement('afterend', item);
+            if (profile) profile.insertAdjacentElement('afterend', item);
             else menu.insertBefore(item, preferences || logoutButton || null);
         }
         item.dataset.realnameSignature = signature;
@@ -228,14 +228,12 @@
             section.dataset.state = state;
             section.setAttribute('role', kind === 'unknown' ? 'alert' : 'region');
             section.setAttribute('aria-label', kind === 'unknown' ? '账户状态提示' : '实名认证提示');
-            const eyebrow = document.createElement('p');
-            eyebrow.className = 'realname-dashboard-eyebrow';
-            eyebrow.textContent = '实名认证';
+            const icon = menuIcon();
+            icon.setAttribute('class', 'realname-dashboard-icon');
             const title = document.createElement('h2');
             const text = document.createElement('p');
             text.className = 'realname-dashboard-copy';
             if (kind === 'unknown') {
-                eyebrow.textContent = '账户状态';
                 title.textContent = '暂时无法读取账户状态';
                 text.textContent = '无法读取当前账户状态，请稍后重试或退出登录。';
             } else {
@@ -259,7 +257,7 @@
             const exit = makeButton('退出登录', 'realname-dashboard-action realname-dashboard-exit');
             exit.addEventListener('click', logout);
             actions.append(exit);
-            section.append(eyebrow, title, text, actions);
+            section.append(icon, title, text, actions);
             document.body.append(section);
             notice = section;
             startErrorObserver();
