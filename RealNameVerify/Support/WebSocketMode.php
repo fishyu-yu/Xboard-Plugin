@@ -18,8 +18,8 @@ final class WebSocketMode
         }
         try {
             if (Runtime::settings() !== null) {
-                $command->error('Didit 实名认证 v1.0 仅支持 HTTP 节点同步，已阻止启动 / 重启 / reload WebSocket 节点服务。');
-                $command->line('请先停止旧 ws-server、关闭其自动拉起，并将节点改用 HTTP 同步。');
+                $command->error('Didit 实名认证仅支持节点轮询，已阻止启动 / 重启 / reload WebSocket 节点服务。');
+                $command->line('请先停止旧 ws-server、关闭其自动拉起，并将节点改用 HTTPS 轮询。');
                 return Command::FAILURE;
             }
         } catch (\Throwable) {

@@ -249,7 +249,7 @@ final class AdminController extends Controller
         ];
         $rows = [
             ['id' => 'version', 'item' => '插件版本', 'value' => 'v' . Runtime::VERSION . ' · 已启用',
-                'detail' => '仅支持 HTTP 节点同步；WebSocket 启动/重启请求会被拒绝。启用/停用请使用 Xboard 插件管理列表；停用后管理 API 也立即失效。'],
+                'detail' => '认证接口仅接受 HTTPS；节点请使用 HTTPS 轮询，WebSocket 启动/重启请求会被拒绝。启用/停用请使用 Xboard 插件管理列表；停用后管理 API 也立即失效。'],
             ['id' => 'environment', 'item' => 'Didit 环境', 'value' => 'Live 生产接口',
                 'detail' => $settings->acceptSandboxApprovals()
                     ? 'Sandbox 放行已开启：仅用于测试，Sandbox 的模拟通过也会解锁账户。'

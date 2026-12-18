@@ -15,7 +15,7 @@ final class InjectThemeGuard
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        if (!in_array($request->method(), ['GET', 'HEAD'], true) || trim($request->path(), '/') !== ''
+        if (!$request->isSecure() || !in_array($request->method(), ['GET', 'HEAD'], true) || trim($request->path(), '/') !== ''
             || $response->getStatusCode() !== 200
             || !str_contains(strtolower((string) $response->headers->get('Content-Type')), 'text/html')
             || $response->headers->has('Content-Encoding') || !method_exists($response, 'getContent')) return $response;
