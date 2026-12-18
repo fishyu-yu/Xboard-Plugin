@@ -22,8 +22,8 @@ function pageHtml() {
         + '</head><body><h1 id="dashboard-shell">Dashboard fixture</h1>'
         + '<header class="portal-header"><div class="portal-navigation"><nav class="portal-menu">'
         + '<span class="portal-menu-label">你的工作空间</span>'
-        + '<a href="#/dashboard"><span>仪表盘</span></a>'
-        + '<a href="#/profile" id="fixture-profile"><span>账户设置</span></a>'
+        + '<div><a href="#/dashboard"><span>仪表盘</span></a>'
+        + '<a href="#/profile" id="fixture-profile"><span>账户设置</span></a></div>'
         + '<div class="portal-menu-preferences"></div>'
         + '<button class="portal-logout">退出登录</button></nav></div></header>'
         + '<div class="whale-error" id="generic-error"><span>' + genericError + '</span></div>'
@@ -120,6 +120,20 @@ module.exports = async function onboarding(browser, base) {
         check(await page.locator('#fixture-profile + [data-realname-menu]').count(), 1, 'real-name menu entry follows the account-settings link');
         check((await page.locator('[data-realname-menu]').getAttribute('href')).endsWith('/real-name-verify'), true, 'unverified menu entry links to the verification page');
         check(await page.locator('[data-realname-menu] .realname-menu-badge').textContent(), '认证中', 'pending status is shown in the menu badge');
+
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.evaluate(() => {
+            document.body.classList.add('dark-theme');
+            const tabs = document.createElement('nav');
+            tabs.className = 'portal-tab-bar';
+            tabs.style.cssText = 'position:fixed;bottom:10px;height:64px;width:100%;left:0';
+            document.body.prepend(tabs);
+        });
+        const bounds = await page.locator('.realname-dashboard-notice').boundingBox();
+        check(bounds.x >= 0 && bounds.x + bounds.width <= 320, true, 'narrow dashboard notice fits horizontally');
+        check(bounds.y + bounds.height < (await page.locator('.portal-tab-bar').boundingBox()).y, true, 'notice clears Whale mobile tabs');
+        check((await page.locator('.realname-dashboard-primary').boundingBox()).height >= 44, true, 'mobile action has a full touch target');
+        check(await page.locator('.realname-dashboard-primary').evaluate(el => getComputedStyle(el).color !== getComputedStyle(el).backgroundColor), true, 'dark fallback keeps action label visible');
 
         // Only an actual REALNAME_REQUIRED response may correct a new dashboard error. The
         // error that existed before the KYC response must retain its original cause.

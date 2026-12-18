@@ -28,16 +28,19 @@ module.exports = async function whaleUiChecks(browser, base) {
                 primary: getComputedStyle(document.querySelector('#primary-action')).backgroundColor,
                 heading: getComputedStyle(document.querySelector('h1')).fontSize };
         });
-        check(layout.headerHeight, 100, 'Whale desktop header uses the actual 100px geometry');
-        check(layout.width, 1240, 'portal content aligns at 1240px');
-        check(layout.padding, '36px', 'portal desktop gutters match Whale');
+        check(await page.title(), 'Whale Network Inc. 实名认证', 'page title identifies the merchant');
+        check(await page.locator('.brand').innerText(), 'Whale Network Inc.', 'header uses the full merchant name');
+        check((await page.locator('.page-footer').innerText()).includes('Whale Network Inc.'), true, 'footer shows the same merchant');
+        check(layout.headerHeight, 64, 'desktop dock follows Whale 2.4');
+        check(layout.width, 880, 'portal content aligns with the 880px dock');
+        check(layout.padding, '0px', 'cards align with the edge of the dock');
         check(layout.columns, 2, 'desktop uses state and guidance columns');
-        check(layout.radius, '24px', 'portal cards use 24px rounding');
-        check(layout.border, 'rgb(236, 238, 240)', 'border token matches active Whale theme');
-        check(layout.background, 'rgb(255, 255, 255)', 'light background matches current portal');
+        check(layout.radius, '18px', 'portal cards use 18px rounding');
+        check(layout.border, 'rgba(0, 0, 0, 0.12)', 'border token matches active Whale theme');
+        check(layout.background, 'rgb(245, 245, 245)', 'light background matches current portal');
         check(await page.evaluate(() => localStorage.getItem('whale-appearance')), null, 'legacy dark cache is not mistaken for a saved dark preference');
-        check(layout.primary, 'rgb(23, 25, 28)', 'primary action is ink, not a blue or warm-grey default');
-        check(layout.heading, '29px', 'page title follows Whale type scale');
+        check(layout.primary, 'rgb(23, 23, 23)', 'primary action is ink, not a blue or warm-grey default');
+        check(layout.heading, '42px', 'page title follows Whale type scale');
         const menu = page.locator('.portal-menu-button');
         await menu.focus();
         await page.keyboard.press('Enter');
@@ -58,8 +61,8 @@ module.exports = async function whaleUiChecks(browser, base) {
         await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
         check(await page.evaluate(() => localStorage.getItem('whale-appearance')), 'dark', 'selected preference uses Whale actual storage key');
         check(await page.evaluate(() => document.body.classList.contains('dark-theme')), true, 'Whale dark body marker stays compatible');
-        check(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(18, 20, 22)', 'manual dark palette is exact');
-        check(await page.locator('.verification-card').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(25, 28, 31)', 'dark surface matches Whale');
+        check(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(10, 10, 10)', 'manual dark palette is exact');
+        check(await page.locator('.verification-card').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(23, 23, 23)', 'dark surface matches Whale');
         check(await toggle.getAttribute('aria-expanded'), 'false', 'selection closes the menu');
         check(await toggle.evaluate(element => element === document.activeElement), true, 'selection restores trigger focus');
         await page.emulateMedia({ colorScheme: 'light' });
@@ -107,15 +110,16 @@ module.exports = async function whaleUiChecks(browser, base) {
         await page.locator('h1').click();
         check(await page.locator('#appearance-menu').isVisible(), false, 'clicking outside closes appearance menu');
 
-        for (const width of [760, 375, 320]) {
+        for (const width of [1280, 880, 851, 761, 760, 375, 320]) {
             await page.setViewportSize({ width, height: 900 });
             check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, width + 'px has no horizontal overflow');
             const brand = await page.locator('.brand').boundingBox();
             const trigger = await menu.boundingBox();
             check(brand.x + brand.width < trigger.x, true, width + 'px leaves space between the brand and navigation');
-            check(await page.locator('.verification-layout').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), 1, width + 'px stacks guidance below the state card');
+            check(await page.locator('.brand > span:last-child').evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), true, width + 'px keeps the full merchant name visible');
+            check(await page.locator('.verification-layout').evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ').length), width <= 760 ? 1 : 2, width + 'px uses the expected column layout');
         }
-        check(await page.locator('.portal-header-inner').evaluate(element => element.getBoundingClientRect().height), 82, 'mobile header follows Whale 82px scale');
+        check(await page.locator('.portal-header-inner').evaluate(element => element.getBoundingClientRect().height), 56, 'mobile dock follows Whale 56px scale');
         await menu.click();
         check(await page.locator('.portal-menu').evaluate(element => {
             const bounds = element.getBoundingClientRect();
@@ -124,6 +128,10 @@ module.exports = async function whaleUiChecks(browser, base) {
         await page.locator('.portal-header').click({ position: { x: 10, y: 10 } });
         check(await page.locator('.portal-menu').isVisible(), false, 'outside click closes navigation');
         await page.screenshot({ path: path.join(__dirname, '../output/realname-whale-mobile.png'), fullPage: true });
+        await page.locator('#consent-privacy').click();
+        check(await page.locator('#privacy').evaluate(el => document.activeElement === el), true, 'privacy shortcut takes keyboard focus to the disclosure');
+        check(await page.locator('#verification-consent').isChecked(), false, 'reading a policy never implies consent');
+        check(await page.locator('#privacy-link').getAttribute('target'), '_blank', 'signed-in browser keeps the verification tab open');
         await page.goto(base + '/demo/login?state=approved');
         await page.getByRole('heading', { name: '实名认证已完成', exact: true }).waitFor();
         await page.locator('#verification-card[aria-busy="false"]').waitFor();
@@ -133,6 +141,28 @@ module.exports = async function whaleUiChecks(browser, base) {
         await page.getByRole('heading', { name: '认证尚未完成', exact: true }).waitFor();
         check(await page.locator('#success-icon').isVisible(), false, 'pending state never displays an approval check');
         check(await page.locator('#verification-card').getAttribute('data-state'), 'pending', 'semantic state drives only the appearance, not authorization');
+        check(await page.locator('.clock-icon').isVisible(), true, 'pending has a waiting icon');
+        for (const state of ['declined', 'expired', 'abandoned', 'limit', 'review', 'exempt']) {
+            await page.goto(base + '/demo/login?state=' + state);
+            await page.locator('#verification-card[aria-busy="false"]').waitFor();
+            check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, state + ' fits at 320px');
+            check(await page.locator('#success-icon').isVisible(), false, state + ' is not an approval');
+            check(await page.locator('#guide-steps').isVisible(), state !== 'exempt', state + ' gets relevant instructions');
+        }
+        await page.setViewportSize({ width: 375, height: 812 });
+        const apiCalls = [];
+        page.on('request', request => { if (request.url().includes('/api/')) apiCalls.push(request); });
+        await page.goto(base + '/demo/login?state=anonymous');
+        await page.getByRole('heading', { name: '认证说明', exact: true }).waitFor();
+        check(await page.locator('.verification-layout > :first-child').evaluate(el => el.matches('aside')), true, 'public instructions precede web login in a signed-out WebView');
+        check(await page.locator('#privacy-link').getAttribute('target'), '_self', 'public policy works without popup support');
+        check(await page.locator('#privacy-link').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight), true, 'policy visible on first screen');
+        check(await page.locator('#verification-consent').isVisible(), false, 'public instructions cannot create sessions');
+        await page.screenshot({ path: path.join(__dirname, '../output/realname-webview.png'), fullPage: true });
+        await page.route('https://example.test/privacy', route => route.fulfill({ contentType: 'text/plain', body: 'Privacy fixture' }));
+        await page.locator('#privacy-link').click();
+        await page.waitForURL('https://example.test/privacy');
+        check(apiCalls.length, 0, 'no API calls required to read instructions and policy');
         check(errors.length, 0, 'theme controls and state transitions introduce no page exceptions');
     } finally { await context.close(); }
 

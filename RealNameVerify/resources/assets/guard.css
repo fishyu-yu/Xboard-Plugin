@@ -1,63 +1,81 @@
-/* A non-blocking notice styled with the host portal's palette. */
+/* Keep portal tokens local: other Xboard themes may not define the Whale palette. */
+.realname-dashboard-notice, .realname-menu-item {
+    --rn-ink: var(--text-color, #171717);
+    --rn-paper: var(--card-background, #fff);
+    --rn-secondary: var(--secondary-text-color, #525252);
+    --rn-border: var(--border-color, rgb(0 0 0 / .12));
+}
+body.dark-theme :is(.realname-dashboard-notice, .realname-menu-item) {
+    --rn-ink: var(--text-color, #fafafa);
+    --rn-paper: var(--card-background, #171717);
+    --rn-secondary: var(--secondary-text-color, #a3a3a3);
+    --rn-border: var(--border-color, rgb(255 255 255 / .12));
+}
 .realname-dashboard-notice {
+    --rn-bottom: max(18px, env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
     position: fixed;
     right: max(18px, env(safe-area-inset-right, 0px));
-    bottom: max(18px, env(safe-area-inset-bottom, 0px));
-    z-index: 2147482000;
+    bottom: var(--rn-bottom);
+    z-index: 58;
     width: min(380px, calc(100vw - 36px));
+    max-height: calc(100vh - var(--rn-bottom) - 90px);
+    max-height: calc(100dvh - var(--rn-bottom) - 90px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 5px 12px;
     padding: 20px;
-    border: 1px solid var(--border-color, #eceef0);
-    border-radius: 20px;
-    background: var(--card-background, #ffffff);
-    color: var(--text-color, #17191c);
-    box-shadow: 0 18px 55px var(--shadow-color, rgba(0, 0, 0, .12));
-    font: 13px/1.7 Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    border: 1px solid var(--rn-border);
+    border-radius: var(--whale-radius, 18px);
+    background: var(--rn-paper);
+    color: var(--rn-ink);
+    box-shadow: var(--whale-shadow, 0 8px 28px rgb(0 0 0 / .1));
+    font: 14px/1.65 var(--whale-font, system-ui, sans-serif);
     text-align: left;
+    overflow-wrap: anywhere;
 }
-.realname-dashboard-eyebrow { margin: 0 0 8px; color: var(--secondary-text-color, #85888e); font-size: 10px; font-weight: 600; letter-spacing: .12em; }
-.realname-dashboard-notice h2 { margin: 0; font-size: 18px; line-height: 1.45; font-weight: 650; letter-spacing: -.5px; }
-.realname-dashboard-copy { margin: 7px 0 16px; color: var(--secondary-text-color, #85888e); font-size: 12px; line-height: 1.8; }
-.realname-dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.realname-dashboard-action { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 16px; border: 1px solid var(--border-color, #eceef0); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12px; text-decoration: none; cursor: pointer; }
-.realname-dashboard-primary { border-color: var(--text-color, #17191c); background: var(--text-color, #17191c); color: var(--card-background, #ffffff); }
-.realname-dashboard-exit { color: var(--secondary-text-color, #85888e); }
-.realname-dashboard-action:hover { border-color: var(--theme-color, #17191c); }
-.realname-dashboard-action:focus-visible { outline: 2px solid #2497b5; outline-offset: 3px; }
-body.dark-theme .realname-dashboard-notice { border-color: var(--border-color, #2c3035); background: var(--card-background, #191c1f); color: var(--text-color, #f0f1f3); }
-@media (max-width: 760px) {
-    .realname-dashboard-notice { right: 12px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); left: 12px; width: auto; padding: 18px; border-radius: 18px; }
-}
-
-/* Dashboard navigation entry injected beside the theme's account link. */
-.realname-menu-item { position: relative; }
-.realname-menu-badge {
-    margin-left: auto;
+.realname-dashboard-icon { grid-row: 1 / 3; box-sizing: border-box; width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--rn-ink); color: var(--rn-paper); }
+.realname-dashboard-notice h2 { margin: 0; color: inherit; font-size: 16px; line-height: 1.4; font-weight: 700; }
+.realname-dashboard-copy { margin: 0; color: var(--rn-secondary); font-size: 13px; }
+.realname-dashboard-actions { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; margin-top: 11px; }
+.realname-dashboard-action {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px;
+    justify-content: center;
+    min-height: 44px;
+    flex: 1 0 auto;
+    padding: 8px 16px;
+    border: 1px solid var(--rn-border);
     border-radius: 999px;
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 1.7;
-    white-space: nowrap;
-    background: rgba(var(--theme-color-rgb, 36, 151, 181), .10);
-    color: var(--text-color, inherit);
+    font: inherit;
+    font-weight: 660;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+    background: transparent;
+    color: var(--rn-ink);
 }
-.realname-menu-badge[data-state="verified"] { background: #e8f5ec; color: #2f6b46; }
-.realname-menu-badge[data-state="pending"],
-.realname-menu-badge[data-state="review"] { background: #fff4e5; color: #9a5b12; }
-.realname-menu-badge[data-state="declined"],
-.realname-menu-badge[data-state="expired"],
-.realname-menu-badge[data-state="abandoned"],
-.realname-menu-badge[data-state="error"],
-.realname-menu-badge[data-state="unknown"] { background: #fdeceb; color: #9b2c2c; }
-body.dark-theme .realname-menu-badge { background: rgba(var(--theme-color-rgb, 36, 151, 181), .18); color: var(--text-color, #f0f1f3); }
-body.dark-theme .realname-menu-badge[data-state="verified"] { background: rgba(74, 222, 128, .16); color: #4ade80; }
-body.dark-theme .realname-menu-badge[data-state="pending"],
-body.dark-theme .realname-menu-badge[data-state="review"] { background: rgba(251, 191, 36, .14); color: #fbbf24; }
-body.dark-theme .realname-menu-badge[data-state="declined"],
-body.dark-theme .realname-menu-badge[data-state="expired"],
-body.dark-theme .realname-menu-badge[data-state="abandoned"],
-body.dark-theme .realname-menu-badge[data-state="error"],
-body.dark-theme .realname-menu-badge[data-state="unknown"] { background: rgba(248, 113, 113, .14); color: #f87171; }
-
+.realname-dashboard-notice :is(.realname-dashboard-primary, .realname-dashboard-retry) { flex-grow: 3; background: var(--rn-ink); color: var(--rn-paper); }
+.realname-dashboard-action:focus-visible { outline: 2px solid var(--rn-ink); outline-offset: 3px; }
+.realname-dashboard-action:active { opacity: .72; }
+@media (hover: hover) and (pointer: fine) {
+    .realname-dashboard-action:hover { border-color: var(--rn-ink); opacity: .85; }
+}
+@media (max-width: 850px) {
+    .realname-dashboard-notice { right: max(12px, env(safe-area-inset-right, 0px)); width: min(380px, calc(100% - 24px)); padding: 16px; }
+    body:has(.portal-tab-bar) .realname-dashboard-notice { --rn-bottom: calc(76px + max(10px, env(safe-area-inset-bottom, 0px))); }
+}
+@media (max-height: 420px) {
+    .realname-dashboard-notice { max-height: 42vh; max-height: 42dvh; }
+}
+.realname-menu-badge { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; line-height: 1.6; white-space: nowrap; background: var(--whale-tint, #8882); color: var(--rn-ink); }
+.realname-menu-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.realname-menu-badge[data-state="verified"] { background: #e8f5ec; color: #467257; }
+.realname-menu-badge:is([data-state="pending"], [data-state="review"]) { background: #fff1d4; color: #803f0d; }
+.realname-menu-badge:is([data-state="declined"], [data-state="expired"], [data-state="abandoned"], [data-state="error"], [data-state="unknown"]) { background: #fdeceb; color: #922828; }
+body.dark-theme .realname-menu-badge[data-state="verified"] { background: #203a2c; color: #aadabb; }
+body.dark-theme .realname-menu-badge:is([data-state="pending"], [data-state="review"]) { background: #4d3726; color: #ffdbac; }
+body.dark-theme .realname-menu-badge:is([data-state="declined"], [data-state="expired"], [data-state="abandoned"], [data-state="error"], [data-state="unknown"]) { background: #452323; color: #ffc0bd; }
