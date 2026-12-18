@@ -127,6 +127,10 @@ $router->middleware('web')->get('/', fn () => response('<!doctype html><html><he
 $router->getRoutes()->refreshNameLookups();
 $plugin->boot();
 $request = Request::createFromGlobals();
+// This isolated fixture models a TLS-terminating proxy; production has no HTTP exception.
+if (in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]'], true)) {
+    $request->server->set('HTTPS', 'on');
+}
 $request->setUserResolver(static fn () => $request->header('Authorization') === $demoToken ? $user : null);
 app()->instance('request', $request);
 app('url')->setRequest($request);

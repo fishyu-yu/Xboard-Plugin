@@ -126,6 +126,39 @@ function dispatchRealname(string $path, string $method = 'GET', ?User $user = nu
 }
 
 $service = Runtime::verification();
+foreach ([
+    Runtime::PAGE => 'GET', Runtime::API . '/status' => 'GET', Runtime::API . '/session' => 'POST',
+    Runtime::API . '/refresh' => 'POST', Runtime::API . '/webhook' => 'POST',
+    '/api/v2/private/plugin/real-name-verify/users/fetch' => 'GET',
+] as $path => $method) {
+    $plain = Request::create('http://panel.example.test' . $path, $method, ['consent' => true]);
+    $plain->headers->set('X-Forwarded-Proto', 'https');
+    $plain->setUserResolver(fn () => $unverified);
+    $denied = $router->dispatch($plain);
+    expectRealname($denied->getStatusCode() === 400 && !$denied->headers->has('Location')
+        && json_decode($denied->getContent(), true)['code'] === 'REALNAME_HTTPS_REQUIRED',
+        'HTTP and spoofed proxy headers cannot access ' . $path);
+}
+Request::setTrustedProxies(['192.0.2.10'], Request::HEADER_X_FORWARDED_PROTO);
+try {
+    $proxy = Request::create('http://panel.example.test' . Runtime::API . '/status', 'GET', [], [], [], [
+        'REMOTE_ADDR' => '192.0.2.10', 'HTTP_X_FORWARDED_PROTO' => 'https',
+    ]);
+    $proxy->setUserResolver(fn () => $unverified);
+    app()->instance('request', $proxy);
+    app('url')->setRequest($proxy);
+    expectRealname($router->dispatch($proxy)->getStatusCode() === 200, 'trusted TLS terminator can forward the status request');
+} finally {
+    Request::setTrustedProxies([], 0);
+}
+$plainPage = $router->dispatch(Request::create('http://panel.example.test/'));
+expectRealname(!str_contains($plainPage->getContent(), 'data-realname-guard'), 'plain HTTP root never gets the token-reading bridge');
+$exempt = json_decode(dispatchRealname(Runtime::API . '/status', 'GET', $unverified)->getContent(), true)['data'];
+expectRealname($exempt === [
+    'required' => false, 'verified' => false, 'state' => 'unverified', 'provider_status' => null,
+    'manual' => null, 'can_start' => false, 'can_resume' => false, 'verification_url' => null,
+    'attempts_remaining' => 0, 'retry_after' => null, 'message' => '',
+], 'exempt status is explicit, unverified, and carries no session or attempts');
 expectRealname(dispatchRealname('/api/v1/user/order/save', 'POST', $unverified)->getStatusCode() === 200
     && dispatchRealname('/api/v1/client/app/getConfig?token=pending-subscription-token')->getStatusCode() === 200,
     'account without a record starts with ordinary user and client access');

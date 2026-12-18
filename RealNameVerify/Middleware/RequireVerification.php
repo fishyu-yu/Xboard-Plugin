@@ -17,6 +17,10 @@ final class RequireVerification
     public function handle(Request $request, Closure $next): Response
     {
         $routeName = $request->route()?->getName();
+        // Trust only the framework's TLS/proxy configuration; never replay credentials via redirects.
+        if (is_string($routeName) && str_starts_with($routeName, 'real_name_verify.') && !$request->isSecure()) {
+            return Responses::error(new VerificationException('实名认证仅支持 HTTPS，请检查站点地址及反向代理设置。', 400, 'REALNAME_HTTPS_REQUIRED'));
+        }
         // Plugin administration runs through the core admin route prefix, not a user route.
         // Skip it even when a site's secure_path happens to start with `user`.
         if (in_array($routeName, [

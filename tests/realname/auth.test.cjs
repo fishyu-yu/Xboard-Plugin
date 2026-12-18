@@ -105,6 +105,17 @@ test('same-origin endpoint checks reject protocol changes, credentials, and misl
         assert.equal(auth.sameOriginUrl(url), null, url);
     }
 });
+test('an HTTP panel cannot receive credentials even at the same origin', () => {
+    const { auth, window } = fixture();
+    for (const host of ['panel.example.test', 'localhost.example.test', '192.168.0.10']) {
+        window.location.origin = 'http://' + host;
+        assert.equal(auth.sameOriginUrl('/api/v1/real-name-verify/status'), null);
+    }
+    for (const host of ['localhost', '127.0.0.1', '[::1]']) {
+        window.location.origin = 'http://' + host + ':8790';
+        assert.equal(auth.sameOriginUrl('/status'), window.location.origin + '/status');
+    }
+});
 test('hosted Didit links require proper HTTPS Didit subdomains and standard port', () => {
     const { auth } = fixture();
     assert.equal(auth.safeDiditUrl('https://verify.didit.me/session/fictional'), 'https://verify.didit.me/session/fictional');

@@ -77,7 +77,8 @@
         try {
             if (typeof value !== 'string' || /[\x00-\x20\x7f\\]/.test(value)) return null;
             const url = new URL(value, window.location.origin);
-            return ['http:', 'https:'].includes(url.protocol) && url.origin === window.location.origin && !url.username && !url.password ? url.href : null;
+            const localPreview = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+            return (url.protocol === 'https:' || localPreview) && url.origin === window.location.origin && !url.username && !url.password ? url.href : null;
         } catch (_) { return null; }
     }
 
