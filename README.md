@@ -78,6 +78,8 @@ npm test
 
 `composer test:all` 运行六组 PHP 测试和打包回归；`composer test` 只测订阅展示页。`npm test` 只测实名认证页面的 JavaScript 逻辑。下列集成测试和浏览器回归需要单独运行。
 
+[Plugin CI](https://github.com/fishyu-yu/Xboard-Plugin/actions/workflows/ci.yml) 在提交到 `main`、向 `main` 提交或更新 PR 时自动运行，也可手动触发。它用 PHP 8.3、Node.js 24 和 Chromium 运行 `composer test:all`、`npm test`、两组浏览器回归，并逐个构建插件 ZIP、核对文件清单和 SHA-256。CI 不发布制品，不连接生产站点；下方依赖外部 Xboard 源码的集成测试仍需单独运行。
+
 ### 本地打包
 
 将 `SubscriptionPage` 换成目标插件的目录名。第一条命令按 `config.json` 的版本在 `dist/` 生成 ZIP 和 `.zip.sha256`；第二条只核对已有安装包的文件、许可和校验值，不重新打包。
