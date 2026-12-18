@@ -1,3 +1,7 @@
+# Whale-Theme
+
+The fallback mark embedded in `resources/views/page.blade.php` uses the Whale-Theme logo from [whale-logo.svg](https://github.com/fishyu-yu/Whale-Theme/blob/9443a0a8318df92fdf626e28ab98d091db5de48d/ez-theme-r/src/assets/images/whale-logo.svg) with currentColor and presentation attributes. The page follows Whale-Theme portal styling. Copyright (c) 2026 Whale Network Theme contributors. See [MIT license](third-party-licenses/WhaleTheme-LICENSE.txt).
+
 # Third-party application marks
 
 These assets identify their respective third-party applications. The artwork and associated trademarks remain the property of their respective rights holders; they are excluded from the plugin's proprietary license and are not relicensed by this project. Source attribution is not, by itself, evidence of redistribution or trademark permission; any applicable upstream license and additional permissions must be respected.

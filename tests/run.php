@@ -124,6 +124,40 @@ $withoutLogo = subscriptionResponse(browserRequest(), new FixtureUser());
 check(!str_contains($withoutLogo->getContent(), '<img class="brand-logo"') && str_contains($withoutLogo->getContent(), '<span>无Logo站点</span>'), 'Invalid logo falls back to site name without rendering a broken image');
 app()->instance('settings', $originalPanelSettings);
 
+$androidRequest = fn () => browserRequest(headers: ['User-Agent' => 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0']);
+$androidHtml = subscriptionResponse($androidRequest(), new FixtureUser())->getContent();
+check(str_contains($androidHtml, 'href="https://app.shenzhenluluuniversity.tech/#platforms"') && str_contains($androidHtml, 'rel="manifest"'), 'Android defaults to the public Whale download page');
+check(!str_contains($response->getContent(), 'href="https://app.shenzhenluluuniversity.tech/'), 'Desktop responses have no Android download');
+foreach (['iPhone', 'iPad', 'Macintosh'] as $apple) {
+    $appleHtml = subscriptionResponse(browserRequest(headers: ['User-Agent' => "Mozilla/5.0 ($apple) Safari/605"]), new FixtureUser())->getContent();
+    check(!str_contains($appleHtml, 'class="whale-download"') && !str_contains($appleHtml, 'rel="manifest"'), "$apple excludes Android download and detection");
+}
+app()->instance('settings', $originalPanelSettings + ['frontend_theme' => 'Whale', 'theme_Whale' => json_encode([
+    'brand_name' => 'Ocean', 'logo_url' => '/wave.png', 'appearance' => 'light', 'secret' => 'never-render-this',
+]), 'android_download_url' => '/apps/android']);
+$themeHtml = subscriptionResponse($androidRequest(), new FixtureUser())->getContent();
+check(str_contains($themeHtml, 'href="https://example.com/apps/android"') && str_contains($themeHtml, '<span>Ocean</span>') && str_contains($themeHtml, 'src="https://example.com/wave.png"') && str_contains($themeHtml, 'data-default-appearance="light"') && !str_contains($themeHtml, 'never-render-this'), 'Only public theme fields and the panel download are inherited');
+$customHtml = subscriptionResponse($androidRequest(), new FixtureUser(), ['private_client_url' => 'https://apps.example.com/download?a=1&b=2'])->getContent();
+check(str_contains($customHtml, 'href="https://apps.example.com/download?a=1&amp;b=2"'), 'Plugin download overrides panel without adding credentials');
+foreach (['javascript:alert(1)', '//other.example', 'http://unsafe.example', 'https://u:p@unsafe.example/', 'https://bad.example\\path'] as $unsafe) {
+    check(SubscriptionLinks::androidDownload($unsafe, 'https://example.com') === null, 'Reject unsafe client link: ' . $unsafe);
+}
+check(!str_contains(subscriptionResponse($androidRequest(), new FixtureUser(), ['show_android_download' => false])->getContent(), 'class="whale-download"'), 'Download recommendation can be disabled');
+app()->instance('settings', $originalPanelSettings);
+$webview = fn ($ua) => browserRequest('https://example.com/s/secret-placeholder', ['User-Agent' => 'Mozilla/5.0 Android Chrome/130 ' . $ua]);
+foreach (['MicroMessenger/8 MQQBrowser/6', 'QQBrowser', 'QQ/8.8', 'QiHu', '360SE', '360EE', 'BaiduBrowser', 'BIDUBrowser', 'baiduboxapp', 'MetaSr', 'Sogou'] as $ua) {
+    $blocked = subscriptionResponse($webview($ua), new FixtureUser())->getContent();
+    check(str_contains($blocked, 'class="restricted"') && !preg_match('/secret-placeholder|星际漫游|<progress|class="qr-code"|<a class="client-button"|class="whale-download"|rel="manifest"/', $blocked), "$ua gets guidance without subscription content");
+}
+foreach (['UCBrowser', 'Maxthon', 'Safari/605', 'Edg/130', 'Firefox/130'] as $ua) {
+    check(str_contains(subscriptionResponse($webview($ua), new FixtureUser())->getContent(), 'id="subscription-url"'), "$ua remains allowed");
+}
+check(str_contains(subscriptionResponse($webview('MicroMessenger'), new FixtureUser(), ['browser_restriction' => 'false'])->getContent(), 'id="subscription-url"'), 'Restriction switch works');
+check(str_contains(subscriptionResponse($webview('UCWEB'), new FixtureUser(), ['restricted_browsers' => 'UC, Maxthon'])->getContent(), 'class="restricted"'), 'Restriction list can be customized');
+check(subscriptionResponse(browserRequest('https://example.com/s/token?raw=1', ['User-Agent' => 'MicroMessenger']), new FixtureUser()) === null, 'Restriction never overrides native raw responses');
+$manifest = (new \Plugin\SubscriptionPage\Controllers\ClientManifest())->show();
+check(array_column(json_decode($manifest->getContent(), true)['related_applications'], 'id') === array_values(ClientImports::ANDROID_PACKAGES) && !str_contains($manifest->getContent(), 'token'), 'Public client manifest contains only fixed application metadata');
+
 file_put_contents(__DIR__ . '/output/preview.html', $response->getContent());
 file_put_contents(__DIR__ . '/output/qr.svg', base64_decode(explode(',', $qr)[1]));
 echo "\n{$passed} passed, {$failed} failed.\n";

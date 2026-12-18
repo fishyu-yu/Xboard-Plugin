@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plugin\SubscriptionPage\Support;
 
+use GuzzleHttp\Psr7\Uri;
 use Illuminate\Http\Request;
 
 final class SubscriptionLinks
@@ -37,6 +38,18 @@ final class SubscriptionLinks
         }
 
         return $result;
+    }
+
+    public static function androidDownload(string $setting, string $panel): ?string
+    {
+        $value = trim($setting) ?: trim((string) admin_setting('android_download_url', ''));
+        if ($value === '') return 'https://app.shenzhenluluuniversity.tech/#platforms';
+        if (preg_match('~[\x00-\x20\x7f\\\\]~', $value) || str_starts_with($value, '//')) return null;
+        if (str_starts_with($value, '/') && self::panelUrl($panel)) {
+            $value = (string) (new Uri($panel))->withPath('')->withQuery('')->withFragment('') . $value;
+        }
+        $url = self::panelUrl($value);
+        return $url && str_starts_with(strtolower($url), 'https://') ? $url : null;
     }
 
     public static function panelUrl(string $url): ?string

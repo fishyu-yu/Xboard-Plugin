@@ -1,4 +1,4 @@
-# 订阅展示页 1.0.14
+# 订阅展示页 1.1.0
 
 用户在浏览器中打开原订阅链接时，看到套餐、流量、到期时间、可复制的订阅链接、本地二维码和客户端导入按钮。订阅客户端继续使用 Xboard 原有的协议生成流程，无需更换订阅地址。
 
@@ -6,21 +6,21 @@
 
 ## 安装与升级
 
-1. 从 [GitHub Releases](https://github.com/fishyu-yu/Xboard-Plugin/releases) 的 Assets 下载 `SubscriptionPage-1.0.14.zip` 和 `SubscriptionPage-1.0.14.zip.sha256`。私有仓库资源需要获授权的 GitHub 账户；**不要上传 GitHub 自动生成的 `Source code` 源码归档**。
+1. 从 [GitHub Releases](https://github.com/fishyu-yu/Xboard-Plugin/releases) 的 Assets 下载 `SubscriptionPage-1.1.0.zip` 和 `SubscriptionPage-1.1.0.zip.sha256`。私有仓库资源需要获授权的 GitHub 账户；**不要上传 GitHub 自动生成的 `Source code` 源码归档**。
 2. 备份现有插件目录、插件配置及站点数据库。将 ZIP 和校验文件放在同一目录，确认 SHA-256 一致后，在 Xboard 管理后台的插件管理中上传安装包，安装 / 升级并启用「订阅展示页」。升级不需要先卸载。
-3. 品牌设置留空即可继承面板名称、Logo 和用户中心地址，也可在插件配置中单独覆盖。
+3. 品牌设置留空时继承 Whale 主题或面板的公开配置。升级前核对 Android 下载地址与浏览器限制名单，均可在插件后台调整。
 4. 按站点现有部署方式重载 PHP / PHP-FPM / Octane 工作进程，确保读取新文件；检查 CDN / 反向代理没有强制缓存订阅路径。
 5. 用受控测试账户的真实订阅链接检查浏览器展示，再在实际客户端更新同一订阅；订阅链接是凭证，请勿把真实地址贴到公开截图、工单或仓库中。
 
 校验示例，在下载文件所在目录执行：
 
 ```bash
-sha256sum -c SubscriptionPage-1.0.14.zip.sha256
+sha256sum -c SubscriptionPage-1.1.0.zip.sha256
 ```
 
 也可把 `SubscriptionPage/` 复制到 Xboard 根目录的 `plugins/SubscriptionPage/`，再通过后台安装并启用。**目录必须名为 `SubscriptionPage`**。插件不需要数据库迁移，不修改核心或主题文件；安装服务器也不需要本仓库的 Node.js 开发依赖或额外前端构建。
 
-若同时启用 RealNameVerify，未认证账户会先被认证门禁拦截，浏览器和订阅客户端都不能读取订阅；本插件不会绕过该检查，`raw=1` 也不会。实名插件仅支持 HTTP 节点同步等限制见 [其安装说明](https://github.com/fishyu-yu/Xboard-Plugin/blob/main/RealNameVerify/README.md)。
+若同时启用 RealNameVerify，被要求实名但尚未认证的账户会先被认证门禁拦截，浏览器和订阅客户端都不能读取订阅；本插件不会绕过该检查，`raw=1` 也不会。实名插件仅支持 HTTP 节点同步等限制见 [其安装说明](https://github.com/fishyu-yu/Xboard-Plugin/blob/main/RealNameVerify/README.md)。
 
 ## 兼容范围
 
@@ -65,7 +65,7 @@ https://sub.example.com/api/v1/client/subscribe?token=你的Token
 
 ## 一键导入与设备适配
 
-页面按操作系统显示适用的客户端按钮，图标在上、名称在下，并排排列。点击按钮才会通过客户端注册的 URL Scheme 请求打开应用并导入，**页面加载时不会自动跳转**。
+页面按操作系统显示适用的客户端按钮。点击按钮才会通过客户端注册的 URL Scheme 请求打开应用并导入，**页面加载时不会自动跳转**。
 
 | 设备 | 客户端按钮 |
 | --- | --- |
@@ -76,7 +76,13 @@ https://sub.example.com/api/v1/client/subscribe?token=你的Token
 | Linux | Clash Verge Rev、Hiddify |
 | 无法识别 | 全部 9 个客户端 |
 
-浏览器不能可靠检测应用是否已安装。需要先安装相应客户端，并允许浏览器打开应用；未能唤起时可复制链接或扫码。按钮按本插件当前平台映射显示，不代表覆盖每个客户端的所有发行平台或协议能力。
+### Android 识别与下载
+
+- Android 上优先推荐 [Whale Network 官方下载页](https://app.shenzhenluluuniversity.tech/#platforms)。这是普通用户可打开的公开页面，不是私有仓库附件。安装后登录即可同步节点，**无需也不能向 Whale Network 导入第三方订阅**。下载入口不拼接订阅地址或凭证，不自动唤起任何应用。
+- 下载地址依次取插件 `private_client_url`、面板 `android_download_url`、官方下载页。只接受 HTTPS 或相对于 HTTPS 面板域名的根路径；非空但无效的地址隐藏入口。请确保已有面板地址指向 Whale Network；其他站点可关闭 `show_android_download`。iPhone、iPad（含桌面模式）与桌面端均不提供此 Android 入口。
+- 在 HTTPS、浏览器支持且应用已与订阅域名建立关联时，使用 `navigator.getInstalledRelatedApps()` 查询浏览器允许返回的匹配项。同源 `/subscription-page/clients.webmanifest` 仅含固定元数据，反向代理需将该路径转发到 Xboard。**清单本身不能建立双向验证**，浏览器可能只检查前三项。没有关联、被拒绝或返回空结果均不能证明未安装，页面会保留下载与全部兼容的手动导入按钮。
+- 确认安装了可导入的关联客户端时，将其置顶并标识；确认 Whale Network 时仅提示打开应用登录。两种情况都隐藏下载推荐。识别结果不上报或保存。iOS 不枚举应用，请自行选择已安装的客户端。
+
 
 无 JavaScript 时会显示全部客户端的原生导入链接，仍可选中地址手动复制或扫码。**Hiddify 要求 HTTPS 订阅地址**；页面识别到 HTTP 地址时，其按钮不可用，不会替用户改域名或协议。
 
@@ -94,6 +100,12 @@ https://sub.example.com/api/v1/client/subscribe?token=你的Token
 - **Stash**：`stash://install-config?url=<编码后的订阅地址>`，使用 `flag=stash`。[官方文档](https://stash.wiki/en/faq/url-schema)。
 - **Quantumult X**：`quantumult-x:///add-resource?remote-resource=<编码后的JSON>`，JSON 仅增加 `server_remote`，使用 `flag=quantumult-x`，不替换已有配置。[官方文档](https://github.com/crossutility/Quantumult-X/blob/master/url-scheme.md)。
 
+## 浏览器限制
+
+默认与 Whale 主题配置一致：限制微信内置浏览器、QQ、360、百度和搜狗，允许 UC 和 Maxthon。可关闭 `browser_restriction` 或修改 `restricted_browsers`（英文逗号分隔的 `WeChat,QQ,360,Baidu,Sogou,UC,Maxthon` 子集）。这是插件独立配置，不会读取前端打包的 JavaScript。仅通过明确的 User-Agent 标识匹配，不凭缺少网络信息接口推断 360。
+
+受限浏览器仅收到切换浏览器提示，可以主动复制当前页面地址；服务端不会生成套餐、订阅导入链接或二维码。原地址本身仍包含凭证。该功能不是鉴权，也不会更改订阅客户端、显式格式或 `raw=1` 的行为。
+
 ## 节点类型标签
 
 从 Xboard 的 `ServerService::getAvailableServers($user)` 读取当前用户有权限的节点，应用 `client.subscribe.servers` 插件过滤器及原订阅链接的 `types` / `filter` 条件，只输出去重后的协议名称，如 VLESS、Trojan、Hysteria 2。
@@ -104,23 +116,23 @@ https://sub.example.com/api/v1/client/subscribe?token=你的Token
 
 | 配置项 | 留空或默认行为 |
 | --- | --- |
-| 站点名称 `brand_name` | 继承 Xboard 后台 `app_name` |
-| 品牌 Logo `logo_url` | 继承 Xboard 后台 `logo` |
+| 站点名称 `brand_name` | 优先继承 Whale 主题名称，其次为 Xboard 后台 `app_name` |
+| 品牌 Logo `logo_url` | 优先继承 Whale 主题 Logo，其次为 Xboard 后台 `logo` |
 | 用户中心地址 `panel_url` | 继承 Xboard 后台 `app_url`，仅接受安全的 HTTP / HTTPS 地址 |
 | 页面提示 `notice` | 默认「订阅链接仅供本人使用，请勿分享。」；纯文本，留空隐藏 |
 
 - 修改面板品牌设置后，下次访问会读取新值；插件内显式填写的覆盖值优先。
 - Logo 支持完整图片 URL、相对路径及受支持的 Base64 图片。相对路径优先基于面板 `app_url` 解析，适用于面板与订阅不在同一域名的情况；没有有效面板地址时再以当前请求地址解析。加载失败时保留站点名称。
 - 如果 Logo 只写在独立前端主题文件里，而未保存到后台的 `logo` 设置，需要在面板后台或本插件「品牌 Logo」中填写图片地址。
-- 单张卡片显示套餐、订阅状态、剩余 / 已用 / 总计流量及到期时间，区分正常、到期、流量耗尽、账户停用和未开通状态；长期套餐显示「长期有效」。
-- 到期日期使用 Xboard 的 `app.timezone`，页脚为 `© 2026 站点名称`，名称与页面品牌一致。
+- 套餐卡片显示套餐、订阅状态、剩余 / 已用 / 总计流量及到期时间，区分正常、到期、流量耗尽、账户停用和未开通状态；长期套餐显示「长期有效」。
+- 到期日期使用 Xboard 的 `app.timezone`，页脚为 `© 当前年份 站点名称`，名称与页面品牌一致。
 - 支持 HTTPS 剪贴板 API、选中复制兼容分支及手动复制提示。二维码由本站服务器本地生成 SVG 并内嵌，不调用在线二维码服务或 CDN；链接过长无法生成时，仍保留可复制地址。
 
 ### 当前视觉与本地资源
 
-当前实现以 [page.css](resources/assets/page.css) 为准：**暖灰纸面背景、分层卡片、细边框、6 / 8 / 12px 圆角和暖灰主按钮**，单列居中，「前往用户中心」文字居中。正常状态使用绿色，流量耗尽使用警告色，停用使用错误色；不是历史 [EZ-THEME-R](https://github.com/codeman857/EZ-THEME-R) 蓝色按钮的视觉说明。
+采用 Whale 门户的黑白配色、胶囊页头与 18px 圆角。桌面并排展示用量与二维码，手机改为单栏，下方为客户端入口。线条轻移一次，数字保持静止；遵循减少动态效果偏好。
 
-浅色 / 深色模式通过 `prefers-color-scheme` 跟随系统，系统偏好变化时即时更新，无需刷新。实现中包含轻微的背景 / 进度条渐变、提示和悬停阴影及过渡动画，并遵循 `prefers-reduced-motion`；不能描述为「完全没有渐变或阴影」。暖纸风格不要求安装 WPayment 或其他前端依赖。
+Whale / EZ-Theme 的已保存配置仅取品牌、Logo 与默认外观。同源时与主题共享 `whale-appearance`（跟随系统、浅色、深色）；不同域名的本地偏好相互独立。页面不依赖 Vue，也不需要修改主题。
 
 客户端图标随插件本地打包并内嵌。来源包括官方仓库的 SVG / 通知标志、Orz-3 的社区透明 Alpha 作品，以及**从官方横版字标裁剪、缩放的 Clash Party 标志**。Clash Verge Rev 和 Clash Party 使用深浅两套资源，部分透明标志通过遮罩随背景调整明暗。不能一概称为本项目原创或未经修改的官方资产。
 
@@ -200,6 +212,6 @@ php tools/package.php SubscriptionPage
 php tools/package.php
 ```
 
-生成 `dist/SubscriptionPage-1.0.14.zip` 及 `dist/SubscriptionPage-1.0.14.zip.sha256`。安装包按 `SubscriptionPage/` 单插件目录组织，包含运行文件、客户端图标、README、许可证及相关来源说明；不包含整个仓库或开发依赖。
+生成 `dist/SubscriptionPage-1.1.0.zip` 及 `dist/SubscriptionPage-1.1.0.zip.sha256`。安装包按 `SubscriptionPage/` 单插件目录组织，包含运行文件、客户端图标、README、许可证及相关来源说明；不包含整个仓库或开发依赖。
 
 本发布的自有且有权重新许可的代码适用仓库及安装包所附 `LICENSE`；第三方资源保留其原有权利与许可。此次版本 / 许可调整不追溯撤销已经依法授予的历史 MIT 权利，能下载或读取 PHP 文件也不等于获得任意再分发权。

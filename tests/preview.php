@@ -4,6 +4,10 @@
 require __DIR__ . '/bootstrap.php';
 
 $request = \Illuminate\Http\Request::createFromGlobals();
+if ($request->getPathInfo() === '/subscription-page/clients.webmanifest') {
+    (new \Plugin\SubscriptionPage\Controllers\ClientManifest())->show()->send();
+    return;
+}
 // Render a realistic HTTPS address for visual previews only; no app is launched.
 if ($request->query('preview_https') === '1') {
     $request->server->set('HTTPS', 'on');
