@@ -6,6 +6,14 @@ namespace Plugin\SubscriptionPage\Support;
 
 final class ClientImports
 {
+    public const ANDROID_PACKAGES = [
+        'whale' => 'com.follow.clash.dev',
+        'v2rayng' => 'com.v2ray.ang',
+        'sing-box' => 'io.nekohasekai.sfa',
+        'flclash' => 'com.follow.clash',
+        'hiddify' => 'app.hiddify.com',
+    ];
+
     public static function make(array $links, string $brand): array
     {
         // App-specific schemes avoid collisions with other apps claiming clash://.

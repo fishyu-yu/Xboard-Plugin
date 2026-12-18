@@ -1,22 +1,22 @@
 {
   "name": "订阅展示页",
   "code": "subscription_page",
-  "version": "1.0.14",
+  "version": "1.1.0",
   "type": "feature",
-  "description": "浏览器访问订阅链接时显示套餐、流量、到期时间、复制链接及本地二维码，客户端保持原订阅响应。",
+  "description": "浏览器访问订阅链接时显示套餐、流量、到期时间、复制链接、本地二维码及按设备适配的客户端导入。",
   "author": "Xboard Plugin",
   "config": {
     "brand_name": {
       "type": "string",
       "default": "",
       "label": "站点名称",
-      "description": "留空时使用 Xboard 站点名称"
+      "description": "留空时优先使用 Whale 主题名称，再使用面板站点名称"
     },
     "logo_url": {
       "type": "string",
       "default": "",
       "label": "品牌 Logo",
-      "description": "留空时自动读取 Xboard 后台的 Logo；可填写图片地址或面板内图片路径"
+      "description": "留空时优先使用 Whale 主题 Logo，再使用面板 Logo"
     },
     "panel_url": {
       "type": "string",
@@ -29,6 +29,30 @@
       "default": "订阅链接仅供本人使用，请勿分享。",
       "label": "页面提示",
       "description": "纯文本提示，留空则隐藏"
+    },
+    "private_client_url": {
+      "type": "string",
+      "default": "",
+      "label": "Android 私有客户端官方下载地址",
+      "description": "仅限 Android，支持 HTTPS 地址或相对 HTTPS 面板的 / 路径。留空读取 android_download_url，再回退到 Whale Network 官方下载页。"
+    },
+    "show_android_download": {
+      "type": "boolean",
+      "default": true,
+      "label": "推荐 Whale Network 客户端",
+      "description": "无法确认已安装客户端时优先提供 Android 下载。iOS / iPadOS 不显示。"
+    },
+    "browser_restriction": {
+      "type": "boolean",
+      "default": true,
+      "label": "启用浏览器访问限制",
+      "description": "仅限制浏览器订阅展示页，原生客户端更新不受影响。"
+    },
+    "restricted_browsers": {
+      "type": "string",
+      "default": "WeChat,QQ,360,Baidu,Sogou",
+      "label": "限制的浏览器",
+      "description": "英文逗号分隔：WeChat、QQ、360、Baidu、Sogou、UC、Maxthon。默认与 Whale 主题一致。"
     }
   }
 }

@@ -1,5 +1,7 @@
 {
   "SubscriptionPage": [
+    "Controllers/ClientManifest.php",
+    "routes/web.php",
     "Plugin.php",
     "README.md",
     "Support/BrowserRequest.php",
@@ -10,6 +12,7 @@
     "Support/QrCode.php",
     "Support/SubscriptionData.php",
     "Support/SubscriptionLinks.php",
+    "Support/ThemePage.php",
     "THIRD_PARTY_NOTICES.md",
     "config.json",
     "resources/assets/clients/clash-party-dark.png",
@@ -31,6 +34,7 @@
     "third-party-licenses/README.md",
     "third-party-licenses/SingBox-LICENSE.txt",
     "third-party-licenses/V2rayNG-LICENSE.txt",
+    "third-party-licenses/WhaleTheme-LICENSE.txt",
     "third-party-licenses/sources/clash-party-wordmark-black.png",
     "third-party-licenses/sources/clash-party-wordmark-white.png"
   ],

@@ -36,6 +36,16 @@ async function checkDeviceImports(browser, base) {
             page.on('pageerror', error => errors.push(error.message));
             await page.goto(base + subscription, { waitUntil: 'networkidle' });
             assert.equal(page.url(), base + subscription, 'Client apps only open after a click');
+            assert.equal(await page.locator('.whale-download:visible').count(), device.platform === 'android' ? 1 : 0);
+            if (device.platform === 'android') {
+                const link = page.locator('.whale-download');
+                assert.equal(await link.getAttribute('href'), 'https://app.shenzhenluluuniversity.tech/#platforms');
+                assert.match(await link.getAttribute('rel'), /noreferrer/);
+                assert.equal(await link.getAttribute('download'), null);
+                assert.ok(await link.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('.client-buttons').getBoundingClientRect().top));
+            } else {
+                assert.equal(await page.locator('.whale-download, link[rel=manifest]').count(), 0);
+            }
             assert.equal(await page.locator('select').count(), 0, 'Client imports never require a dropdown');
             assert.deepEqual(await page.locator('[data-client]:visible').evaluateAll(buttons => buttons.map(button => button.dataset.client)), device.clients, device.name + ' displays compatible app buttons');
             assert.equal(await page.locator('[data-client]:visible img.client-icon').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0)), true, device.name + ' image icons load from embedded assets');
@@ -78,9 +88,32 @@ async function checkDeviceImports(browser, base) {
                 await page.locator('#import-controls').screenshot({ path: path.join(__dirname, `output/${device.screenshot}-icons.png`), animations: 'disabled' });
                 const lightPartyIcon = device.platform === 'windows' ? await page.locator('[data-client="clash-party"] img').evaluate(image => image.currentSrc) : null;
                 await page.emulateMedia({ colorScheme: 'dark' });
+                await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
                 await page.screenshot({ path: path.join(__dirname, `output/${device.screenshot}-dark.png`), fullPage: true, animations: 'disabled' });
                 await page.locator('#import-controls').screenshot({ path: path.join(__dirname, `output/${device.screenshot}-icons-dark.png`), animations: 'disabled' });
                 if (lightPartyIcon) assert.notEqual(await page.locator('[data-client="clash-party"] img').evaluate(image => image.currentSrc), lightPartyIcon, 'Clash Party switches to its official dark-theme artwork');
+            }
+            if (device.platform === 'android') {
+                const manifest = await context.request.get(base + '/subscription-page/clients.webmanifest');
+                assert.match(manifest.headers()['content-type'], /manifest\+json/);
+                assert.equal((await manifest.json()).start_url, '/');
+                await page.addInitScript(() => {
+                    Object.defineProperty(navigator, 'getInstalledRelatedApps', { value: async () => {
+                        if (location.hash === '#denied') throw new Error('Denied');
+                        return location.hash === '#empty' ? [] : [{ platform: 'play', id: location.hash.slice(1) }];
+                    }});
+                });
+                for (const id of ['com.v2ray.ang', 'com.follow.clash.dev', 'denied', 'empty', 'unrelated']) {
+                    await page.goto(base + '/s/demo-token?preview_https=1#' + id);
+                    await page.reload();
+                    assert.equal(await page.locator('.whale-download').isVisible(), !id.startsWith('com.'));
+                    if (id === 'com.v2ray.ang') {
+                        assert.equal(await page.locator('[data-client]:visible').first().getAttribute('data-client'), 'v2rayng');
+                        assert.equal(await page.locator('[data-installed]').count(), 1);
+                    }
+                    if (id === 'com.follow.clash.dev') assert.match(await page.locator('#import-hint').textContent(), /自动同步/);
+                    assert.equal(await page.locator('[data-client]:visible').count(), 4);
+                }
             }
             assert.deepEqual(errors, []);
         } finally { await context.close(); }
@@ -110,23 +143,21 @@ async function checkDeviceImports(browser, base) {
         assert.deepEqual(externalRequests, []);
         const layout = await page.evaluate(() => {
             const card = document.querySelector('.subscription-card');
-            const link = document.querySelector('.panel-link');
-            const box = link.getBoundingClientRect();
-            const cardBox = card.getBoundingClientRect();
+            const link = document.querySelector('.subscription-link');
             const badge = getComputedStyle(document.querySelector('.status'));
             return {
                 background: getComputedStyle(document.body).backgroundColor,
                 card: getComputedStyle(card).backgroundColor,
                 radius: getComputedStyle(card).borderRadius,
                 badge: badge.color,
-                centered: Math.abs(box.left + box.width / 2 - cardBox.left - cardBox.width / 2) < 1,
+                sideBySide: card.getBoundingClientRect().right < link.getBoundingClientRect().left,
             };
         });
-        assert.equal(layout.background, 'rgb(250, 249, 245)', 'WPayment warm-paper background');
-        assert.equal(layout.card, 'rgb(240, 238, 232)', 'WPayment surface layer');
-        assert.equal(layout.radius, '12px', 'WPayment card radius');
-        assert.equal(layout.badge, 'rgb(8, 118, 83)', 'Active subscription uses the success green');
-        assert.equal(layout.centered, true, 'User-center button stays centered');
+        assert.equal(layout.background, 'rgb(245, 245, 245)', 'Whale light background');
+        assert.equal(layout.card, 'rgb(255, 255, 255)', 'Whale surface layer');
+        assert.equal(layout.radius, '18px', 'Whale card radius');
+        assert.equal(layout.badge, 'rgb(49, 99, 69)', 'Active subscription uses the success green');
+        assert.equal(layout.sideBySide, true, 'Desktop overview and QR are aligned side by side');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
         // A configured image that cannot be decoded must leave a clean text brand.
@@ -184,13 +215,17 @@ async function checkDeviceImports(browser, base) {
             if (width === 390) await page.screenshot({ path: path.join(__dirname, 'output/mobile.png'), fullPage: true, animations: 'disabled' });
         }
         await page.emulateMedia({ colorScheme: 'dark' });
-        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(21, 20, 18)');
+        await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(10, 10, 10)');
         await page.screenshot({ path: path.join(__dirname, 'output/dark.png'), fullPage: true, animations: 'disabled' });
         await page.emulateMedia({ colorScheme: 'light' });
-        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(250, 249, 245)', 'System light mode updates without reloading');
+        await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(245, 245, 245)', 'System light mode updates without reloading');
         await page.emulateMedia({ colorScheme: 'dark' });
-        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(21, 20, 18)', 'A subsequent system theme change updates the same document');
+        await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(10, 10, 10)', 'A subsequent system theme change updates the same document');
         await page.emulateMedia({ colorScheme: 'light' });
+        await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
         for (const nodes of ['missing', 'empty']) {
             await page.goto(base + '/s/demo-token?nodes=' + nodes);
             assert.equal(await page.locator('.node-types').count(), 0, 'Unavailable or empty node metadata hides the whole section');
@@ -214,8 +249,31 @@ async function checkDeviceImports(browser, base) {
         assert.equal(await fallback.locator('[data-client][href]').count() >= 7, true, 'Native links also work without JavaScript');
         assert.equal(await fallback.locator('.qr-code img').isVisible(), true, 'No-JS view still offers a QR code');
         await noJs.close();
+        await page.goto(base + '/s/demo-token');
+        assert.equal(await page.locator('.waves').evaluate(el => getComputedStyle(el).animationTimingFunction), 'linear');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        assert.equal(await page.locator('.waves').evaluate(el => getComputedStyle(el).animationName), 'none');
+        await page.locator('#theme-toggle').click();
+        await page.locator('[data-mode=dark]').click();
+        await page.reload();
+        assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+        await page.locator('#theme-toggle').click();
+        await page.locator('[data-mode=system]').click();
+        assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+        const restricted = await browser.newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 14) MicroMessenger/8.0 MQQBrowser/6.2', viewport: { width: 320, height: 690 } });
+        restricted.on('pageerror', error => errors.push(error.message));
+        await restricted.goto(base + '/s/demo-token?filter=demo');
+        assert.match(await restricted.locator('.restricted').textContent(), /微信/);
+        assert.equal(await restricted.locator('#subscription-url,.qr-code,[data-client],.whale-download').count(), 0);
+        await restricted.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async v => { window.copied = v; } } }));
+        await restricted.screenshot({ path: path.join(__dirname, 'output/wechat.png'), fullPage: true, animations: 'disabled' });
+        await restricted.locator('[data-copy]').click();
+        assert.equal(await restricted.evaluate(() => window.copied), restricted.url());
+        assert.ok(await restricted.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await restricted.close();
+        assert.deepEqual(errors, []);
         await checkDeviceImports(browser, base);
-        console.log('Browser checks passed: Android/iPhone/iPad/Windows/macOS/unknown client detection, parallel direct client buttons, encoded native imports and optional node types, captured user-click launch, live system theme changes, inherited logo fallback, decoded QR, clipboard branches, 3 responsive widths, 5 account states, original-response bypass, no-JS fallback, no CSP errors.');
+        console.log('Browser checks passed: restricted browser, reduced motion, simulated related apps, Whale download, Android/iPhone/iPad/Windows/macOS/unknown client detection, parallel direct client buttons, encoded native imports and optional node types, captured user-click launch, live system theme changes, inherited logo fallback, decoded QR, clipboard branches, 3 responsive widths, 5 account states, original-response bypass, no-JS fallback, no CSP errors.');
         await context.close();
     } finally {
         await browser.close();
