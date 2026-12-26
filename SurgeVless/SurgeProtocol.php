@@ -73,6 +73,7 @@ final class SurgeProtocol extends Surge
 
         return response($profile, 200, [
             'Content-Type' => 'application/octet-stream',
+            'Cache-Control' => 'private, no-store',
             'Content-Disposition' => "attachment;filename*=UTF-8''" . rawurlencode($appName) . '.conf',
         ]);
     }

@@ -61,6 +61,8 @@ check(NodeTypes::forUser($nodeUser, browserRequest('https://example.com/s/token?
 $nodeUser->servers[] = ['type' => 'vless'];
 $nodeUser->servers[] = ['type' => '<script>'];
 check(NodeTypes::forUser($nodeUser, browserRequest()) === ['VLESS', 'Trojan', 'Hysteria 2'], 'Node labels are deduplicated and unknown metadata is omitted');
+$nodeUser->servers[] = ['type' => 'snell', 'name' => 'Snell HK'];
+check(NodeTypes::forUser($nodeUser, browserRequest('https://example.com/s/token?types=snell')) === ['Snell'], 'Show Snell when selected and authorized');
 \App\Services\Plugin\HookManager::registerFilter('client.subscribe.servers', fn ($servers) => array_filter($servers, fn ($server) => $server['type'] === 'trojan'));
 check(NodeTypes::forUser($nodeUser, browserRequest()) === ['Trojan'], 'Node labels honor other subscription plugins permission filters');
 \App\Services\Plugin\HookManager::reset();

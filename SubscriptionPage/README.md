@@ -1,4 +1,4 @@
-# 订阅展示页 1.1.0
+# 订阅展示页 1.2.0
 
 用户在浏览器中打开原订阅链接时，看到套餐、流量、到期时间、可复制的订阅链接、本地二维码和客户端导入按钮。订阅客户端继续使用 Xboard 原有的协议生成流程，无需更换订阅地址。
 
@@ -6,7 +6,7 @@
 
 ## 安装与升级
 
-1. 从 [GitHub Releases](https://github.com/fishyu-yu/Xboard-Plugin/releases) 的 Assets 下载 `SubscriptionPage-1.1.0.zip` 和 `SubscriptionPage-1.1.0.zip.sha256`。私有仓库资源需要获授权的 GitHub 账户；**不要上传 GitHub 自动生成的 `Source code` 源码归档**。
+1. 从 [GitHub Releases](https://github.com/fishyu-yu/Xboard-Plugin/releases) 的 Assets 下载 `SubscriptionPage-1.2.0.zip` 和 `SubscriptionPage-1.2.0.zip.sha256`。私有仓库资源需要获授权的 GitHub 账户；**不要上传 GitHub 自动生成的 `Source code` 源码归档**。
 2. 备份现有插件目录、插件配置及站点数据库。将 ZIP 和校验文件放在同一目录，确认 SHA-256 一致后，在 Xboard 管理后台的插件管理中上传安装包，安装 / 升级并启用「订阅展示页」。升级不需要先卸载。
 3. 品牌设置留空时继承 Whale 主题或面板的公开配置。升级前核对 Android 下载地址与浏览器限制名单，均可在插件后台调整。
 4. 按站点现有部署方式重载 PHP / PHP-FPM / Octane 工作进程，确保读取新文件；检查 CDN / 反向代理没有强制缓存订阅路径。
@@ -15,7 +15,7 @@
 校验示例，在下载文件所在目录执行：
 
 ```bash
-sha256sum -c SubscriptionPage-1.1.0.zip.sha256
+sha256sum -c SubscriptionPage-1.2.0.zip.sha256
 ```
 
 也可把 `SubscriptionPage/` 复制到 Xboard 根目录的 `plugins/SubscriptionPage/`，再通过后台安装并启用。**目录必须名为 `SubscriptionPage`**。插件不需要数据库迁移，不修改核心或主题文件；安装服务器也不需要本仓库的 Node.js 开发依赖或额外前端构建。
@@ -108,7 +108,7 @@ https://sub.example.com/api/v1/client/subscribe?token=你的Token
 
 ## 节点类型标签
 
-从 Xboard 的 `ServerService::getAvailableServers($user)` 读取当前用户有权限的节点，应用 `client.subscribe.servers` 插件过滤器及原订阅链接的 `types` / `filter` 条件，只输出去重后的协议名称，如 VLESS、Trojan、Hysteria 2。
+从 Xboard 的 `ServerService::getAvailableServers($user)` 读取当前用户有权限的节点，应用 `client.subscribe.servers` 插件过滤器及原订阅链接的 `types` / `filter` 条件，只输出去重后的协议名称，如 VLESS、Trojan、Hysteria 2、Snell。Snell 标签只表示列表中有该类型；实际下发需要 SnellManager 和 SurgeVless 1.2.0+，仅支持 Surge。
 
 页面不接收节点地址、端口或密码。无节点、未知类型或读取失败时，整项隐藏，不影响展示页的其他功能。标签说明的是订阅源携带的协议类型，不保证所选客户端支持这些协议。
 
@@ -212,6 +212,6 @@ php tools/package.php SubscriptionPage
 php tools/package.php
 ```
 
-生成 `dist/SubscriptionPage-1.1.0.zip` 及 `dist/SubscriptionPage-1.1.0.zip.sha256`。安装包按 `SubscriptionPage/` 单插件目录组织，包含运行文件、客户端图标、README、许可证及相关来源说明；不包含整个仓库或开发依赖。
+生成 `dist/SubscriptionPage-1.2.0.zip` 及 `dist/SubscriptionPage-1.2.0.zip.sha256`。安装包按 `SubscriptionPage/` 单插件目录组织，包含运行文件、客户端图标、README、许可证及相关来源说明；不包含整个仓库或开发依赖。
 
 本发布的自有且有权重新许可的代码适用仓库及安装包所附 `LICENSE`；第三方资源保留其原有权利与许可。此次版本 / 许可调整不追溯撤销已经依法授予的历史 MIT 权利，能下载或读取 PHP 文件也不等于获得任意再分发权。

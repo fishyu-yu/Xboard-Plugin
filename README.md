@@ -1,18 +1,19 @@
 # Xboard Plugin
 
-为 [Xboard](https://github.com/cedar2025/Xboard) 提供 8 个可单独安装的插件，涵盖订阅、设备、账单、Telegram 签到和实名认证。每个插件独立更新，在 Xboard 后台上传对应的 ZIP 即可安装，无需修改核心或主题源码。
+为 [Xboard](https://github.com/cedar2025/Xboard) 提供 9 个可单独安装的插件，涵盖节点管理、订阅、设备、账单、Telegram 签到和实名认证。每个插件独立更新，在 Xboard 后台上传对应的 ZIP 即可安装，无需修改核心或主题源码。
 
 **[下载最新合集](https://github.com/fishyu-yu/Xboard-Plugin/releases/latest)** · [安装与升级](#安装与升级) · [更新记录](CHANGELOG.md) · [本地开发与测试](#本地开发与测试) · [专有许可](LICENSE)
 
 ## 选择插件
 
-点击插件名查看配置和兼容性说明。下表的安装包和校验文件来自同一份 [2026.12.18.2 合集](https://github.com/fishyu-yu/Xboard-Plugin/releases/tag/plugins-2026.12.18.2)。
+点击插件名查看配置和兼容性说明。下表的安装包和校验文件来自同一份 [2026.12.27 合集](https://github.com/fishyu-yu/Xboard-Plugin/releases/tag/plugins-2026.12.27)。
 
 | 插件与文档 | 用途 | 安装包 | 校验 |
 | --- | --- | --- | --- |
-| [订阅展示页](SubscriptionPage/README.md) | 查看流量和到期时间、扫码或一键导入客户端，支持 Whale 外观与浏览器限制。 | [SubscriptionPage-1.1.0.zip][page] | [SHA-256][page-sha] |
+| [订阅展示页](SubscriptionPage/README.md) | 查看流量和到期时间、扫码或一键导入客户端，支持 Whale 外观与浏览器限制。 | [SubscriptionPage-1.2.0.zip][page] | [SHA-256][page-sha] |
 | [订阅拦截与引导](SubscriptionGuard/README.md) | 套餐到期或流量用尽时，引导浏览器前往处理页，向兼容客户端返回无效提示节点。 | [SubscriptionGuard-1.0.0.zip][guard] | [SHA-256][guard-sha] |
-| [Surge 订阅兼容](SurgeVless/README.md) | 为 Surge 补齐 VLESS、TUIC、Hysteria 2 等协议的导出，策略组只引用已导出的节点。 | [SurgeVless-1.1.0.zip][surge] | [SHA-256][surge-sha] |
+| [Snell 节点管理](SnellManager/README.md) | 使用真实 `snell` 节点接入 xboard-snell，支持权限组、分时倍率和 Snell v6 订阅。 | [SnellManager-1.0.0.zip][snell] | [SHA-256][snell-sha] |
+| [Surge 订阅兼容](SurgeVless/README.md) | 为 Surge 补齐 VLESS、TUIC、Hysteria 2、Snell v6 等协议的导出，策略组只引用已导出的节点。 | [SurgeVless-1.2.0.zip][surge] | [SHA-256][surge-sha] |
 | [Whale 在线设备](WhaleDevices/README.md) | 按近 300 秒内节点上报的 IP 去重统计在线数，按需返回当前登录会话 ID。 | [WhaleDevices-1.0.0.zip][online] | [SHA-256][online-sha] |
 | [Whale 登录设备](WhaleLoginDevices/README.md) | 查看有效登录会话及 App / Web 来源，支持撤销当前会话。默认不记录登录 IP。 | [WhaleLoginDevices-1.0.0.zip][login] | [SHA-256][login-sha] |
 | [Telegram 每日签到](TelegramCheckin/README.md) | 在官方 Bot 中用 `/account` 查询账户，用 `/checkin` 每日领取流量。 | [TelegramCheckin-1.0.1.zip][telegram] | [SHA-256][telegram-sha] |
@@ -33,6 +34,7 @@
 先核对目标插件文档中的 Xboard 版本、钩子和依赖。使用旧版或定制面板时，请先在测试站验证。
 
 - **订阅与客户端**：订阅展示页需要 PHP 8.2+ 和 Xboard 自带的 BaconQrCode 2.x。Surge 客户端最低为 iOS 6.0.0 或 Mac 6.12.0，部分 TLS 参数要求更高版本。
+- **Snell**：单独部署 xboard-snell v2.0.3，使用 V2 HTTPS 轮询，并同时启用 SnellManager 和 SurgeVless 1.2.0+。禁用或升级 SnellManager 会暂停已管理的节点，恢复后请逐一核对权限组并启用。
 - **设备**：两个 Whale 插件均面向 Sanctum。在线统计需要节点上报；登录设备插件不要与旧版登录设备源码补丁同时使用。
 - **通知**：签到需要持续启用官方 Telegram 插件，并确认 Bot 绑定和 Webhook 可用。账单邮件需要用户可访问的 HTTPS `app_url`、SMTP、定时调度和 `send_email` 队列。
 
@@ -43,22 +45,22 @@
 以订阅展示页为例，在下载目录运行以下命令。Linux 或 Git Bash 应显示 `OK`：
 
 ```bash
-sha256sum -c SubscriptionPage-1.1.0.zip.sha256
+sha256sum -c SubscriptionPage-1.2.0.zip.sha256
 ```
 
 Windows PowerShell 可用以下命令计算哈希值，与 `.zip.sha256` 中的第一列比对（忽略大小写）：
 
 ```powershell
-Get-FileHash .\SubscriptionPage-1.1.0.zip -Algorithm SHA256
+Get-FileHash .\SubscriptionPage-1.2.0.zip -Algorithm SHA256
 ```
 
-下载全部 8 个 ZIP 时，也可用[统一校验清单 SHA256SUMS][sums] 一次校验：`sha256sum -c SHA256SUMS`。**校验不一致时不要安装。**
+下载全部 9 个 ZIP 时，也可用[统一校验清单 SHA256SUMS][sums] 一次校验：`sha256sum -c SHA256SUMS`。**校验不一致时不要安装。**
 
 ### 3. 上传、启用与验收
 
 1. **备份**数据库、插件目录、配置、自定义邮件模板和 `.env`。恢复实名数据时需保留匹配的 `APP_KEY`。
 2. 在 Xboard 后台进入 **插件管理**，上传 ZIP，选择安装或升级。**升级不要先卸载**，卸载可能删除签到流水、账单、认证记录或登录元数据，也不会删除 Didit 端的资料。
-3. 检查迁移结果，按插件文档配置后启用。`TelegramCheckin`、`RenewalBilling`、`RealNameVerify` 和 `WhaleLoginDevices` 需要数据库迁移权限，其余四个插件无需迁移。
+3. 检查迁移结果，按插件文档配置后启用。`TelegramCheckin`、`RenewalBilling`、`RealNameVerify` 和 `WhaleLoginDevices` 需要数据库迁移权限，其余五个插件无需迁移。
 4. 按部署方式重载 PHP-FPM、Octane 和相关队列进程。避免 CDN 或反向代理缓存订阅、账单和认证响应；启用实名插件后还要清除用户中心的 HTML 缓存。
 5. 用测试账户走完实际流程。例如安装订阅展示页后，先用浏览器打开订阅链接，再用客户端刷新同一个链接，确认网页能展示、客户端仍能获取节点。
 
@@ -115,6 +117,19 @@ php tools/package.php WhaleLoginDevices
 composer test:whale-login-devices -- /path/to/xboard /path/to/xboard/vendor/autoload.php dist/WhaleLoginDevices-1.0.0.zip
 ```
 
+### Snell 集成测试
+
+准备未修改的 [Xboard d826a3b](https://github.com/cedar2025/Xboard/tree/d826a3b32f73bde24acce2a3ab033c6538ce121d)、该版本自己的 `vendor/autoload.php`，以及同一目录中的 `SnellManager-1.0.0.zip`、`SurgeVless-1.2.0.zip` 和 `SubscriptionPage-1.2.0.zip`。测试使用内存 SQLite、虚构用户和模拟 V2 请求，不连接真实面板、节点或 Surge 账号。
+
+```bash
+php tools/package.php SnellManager
+php tools/package.php SurgeVless
+php tools/package.php SubscriptionPage
+php tests/snell_integration.php /path/to/xboard /path/to/xboard/vendor/autoload.php dist/SnellManager-1.0.0.zip
+```
+
+它覆盖后台权限和校验、真实 `type=snell` 节点、原生列表、V2 用户快照、不同用户 UUID、订阅类型 / 标签过滤、其他协议隐藏、流量倍率、停用、插件禁用及卸载。真实 xboard-snell 进程和 Surge 实机需要另行验收。
+
 ### 浏览器演示与回归
 
 浏览器脚本不会启动预览服务。任选一行，在一个终端启动本机预览，在另一个终端运行对应的回归命令（Bash / Git Bash）。
@@ -134,20 +149,22 @@ composer test:whale-login-devices -- /path/to/xboard /path/to/xboard/vendor/auto
 - **本项目原创部分采用[专有许可](LICENSE)。** 公开源码和提供下载不代表授予使用、修改或再分发权。已合法取得的历史 MIT 授权继续有效。
 - 第三方代码、图标和商标保留各自权利。详见[第三方声明](THIRD_PARTY_NOTICES.md)、[客户端图标](SubscriptionPage/THIRD_PARTY_NOTICES.md)、[Didit 验签代码](RealNameVerify/THIRD_PARTY_NOTICES.md)和 [Surge 导出器](SurgeVless/THIRD_PARTY_NOTICES.md)的许可说明。
 
-[page]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/SubscriptionPage-1.1.0.zip
-[page-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/SubscriptionPage-1.1.0.zip.sha256
-[guard]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/SubscriptionGuard-1.0.0.zip
-[guard-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/SubscriptionGuard-1.0.0.zip.sha256
-[surge]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/SurgeVless-1.1.0.zip
-[surge-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/SurgeVless-1.1.0.zip.sha256
-[online]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/WhaleDevices-1.0.0.zip
-[online-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/WhaleDevices-1.0.0.zip.sha256
-[login]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/WhaleLoginDevices-1.0.0.zip
-[login-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/WhaleLoginDevices-1.0.0.zip.sha256
-[telegram]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/TelegramCheckin-1.0.1.zip
-[telegram-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/TelegramCheckin-1.0.1.zip.sha256
-[billing]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/RenewalBilling-1.0.1.zip
-[billing-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/RenewalBilling-1.0.1.zip.sha256
-[verify]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/RealNameVerify-1.2.2.zip
-[verify-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/RealNameVerify-1.2.2.zip.sha256
-[sums]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.18.2/SHA256SUMS
+[page]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/SubscriptionPage-1.2.0.zip
+[page-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/SubscriptionPage-1.2.0.zip.sha256
+[guard]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/SubscriptionGuard-1.0.0.zip
+[guard-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/SubscriptionGuard-1.0.0.zip.sha256
+[snell]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/SnellManager-1.0.0.zip
+[snell-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/SnellManager-1.0.0.zip.sha256
+[surge]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/SurgeVless-1.2.0.zip
+[surge-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/SurgeVless-1.2.0.zip.sha256
+[online]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/WhaleDevices-1.0.0.zip
+[online-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/WhaleDevices-1.0.0.zip.sha256
+[login]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/WhaleLoginDevices-1.0.0.zip
+[login-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/WhaleLoginDevices-1.0.0.zip.sha256
+[telegram]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/TelegramCheckin-1.0.1.zip
+[telegram-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/TelegramCheckin-1.0.1.zip.sha256
+[billing]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/RenewalBilling-1.0.1.zip
+[billing-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/RenewalBilling-1.0.1.zip.sha256
+[verify]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/RealNameVerify-1.2.2.zip
+[verify-sha]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/RealNameVerify-1.2.2.zip.sha256
+[sums]: https://github.com/fishyu-yu/Xboard-Plugin/releases/download/plugins-2026.12.27/SHA256SUMS
