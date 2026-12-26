@@ -54,6 +54,7 @@ npm test
 - **`composer test` 保留旧语义，仅运行订阅展示测试，不能当作全量验证。**
 - `npm test` 运行实名认证 JavaScript 单元测试，与 `npm run test:realname:js` 等价，不包含浏览器回归。
 - 页面或交互变更还须按[根 README](README.md)及[实名认证测试说明](tests/realname/README.md)启动本机预览，再运行 `npm run test:browser`、`npm run test:realname:browser`。前者需 Playwright Chromium（`npx playwright install chromium`），后者默认使用已安装的 Edge，可通过 `BROWSER_CHANNEL` 选择 Chrome。
+- Snell 集成测试需使用未修改的官方 Xboard 与其锁定依赖以及已验证的三个 ZIP，见 [Snell 集成测试](README.md#snell-集成测试)。
 - 测试使用虚构数据、SQLite 与模拟 HTTP，不能声称已完成生产 Xboard、真实 Didit、支付、邮件、节点同步或数据库并发验收；在 PR 中列明仍需站点核对的项目。
 
 ## 打包与发布检查

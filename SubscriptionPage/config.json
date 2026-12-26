@@ -1,7 +1,7 @@
 {
   "name": "订阅展示页",
   "code": "subscription_page",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "feature",
   "description": "浏览器访问订阅链接时显示套餐、流量、到期时间、复制链接、本地二维码及按设备适配的客户端导入。",
   "author": "Xboard Plugin",

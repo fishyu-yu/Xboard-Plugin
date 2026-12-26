@@ -1,0 +1,66 @@
+{
+  "name": "Snell 节点管理",
+  "code": "snell_manager",
+  "version": "1.0.0",
+  "type": "feature",
+  "description": "管理 xboard-snell v2 的 Snell v6 节点。使用 V2 HTTPS 轮询，Surge 订阅需另启用 SurgeVless 1.2.0+。",
+  "author": "Xboard Plugin",
+  "config": {},
+  "admin_menus": [
+    { "id": "snell-nodes", "title": "Snell 节点", "path": "nodes", "icon": "server", "label": "v6" },
+    { "id": "snell-groups", "title": "权限组对照", "path": "groups", "icon": "users" }
+  ],
+  "admin_crud": {
+    "nodes": {
+      "version": 1,
+      "title": "Snell 节点",
+      "description": "固定 v6 / default。先启用并隐藏节点，在 xboard-snell 配置 node_id 和监听端口，验证后再公开。删除前先停用，确认用户已清空并停止节点进程。",
+      "id_field": "id",
+      "api": {
+        "list": "/plugin/snell-manager/nodes/fetch",
+        "save": "/plugin/snell-manager/nodes/save",
+        "delete": "/plugin/snell-manager/nodes/delete"
+      },
+      "columns": [
+        { "key": "name", "title": "节点名称", "type": "string", "searchable": true, "sortable": true },
+        { "key": "id", "title": "节点 ID", "type": "number", "sortable": true },
+        { "key": "address", "title": "连接地址", "type": "string", "searchable": true },
+        { "key": "state", "title": "状态", "type": "tag", "options": [
+          { "value": "off", "label": "已停用", "variant": "outline" },
+          { "value": "hidden", "label": "测试中", "variant": "secondary" },
+          { "value": "public", "label": "已显示", "variant": "default" }
+        ] },
+        { "key": "server_port", "title": "监听端口", "type": "number" },
+        { "key": "group_ids", "title": "权限组 ID", "type": "string" },
+        { "key": "rate", "title": "基础倍率", "type": "number", "sortable": true },
+        { "key": "last_check_at", "title": "最近联系", "type": "datetime" }
+      ],
+      "form": {
+        "name": { "type": "string", "label": "节点名称", "required": true, "placeholder": "香港 01" },
+        "host": { "type": "string", "label": "连接地址", "required": true, "placeholder": "hk.example.com", "description": "仅填写域名或 IP，不含协议和端口。" },
+        "port": { "type": "number", "label": "客户端连接端口", "required": true, "value": 443 },
+        "server_port": { "type": "number", "label": "服务端监听端口", "required": true, "value": 443, "description": "修改后须同步调整节点本地配置并重启。" },
+        "group_ids": { "type": "string", "label": "权限组 ID", "required": true, "placeholder": "1, 3", "description": "见「权限组对照」。多个 ID 用逗号分隔。" },
+        "tags": { "type": "string", "label": "标签", "value": "", "placeholder": "香港, Premium" },
+        "rate": { "type": "string", "label": "基础流量倍率", "required": true, "value": "1.00", "description": "最多两位小数，0 表示不计费。" },
+        "schedule": { "type": "text", "label": "分时倍率（可选）", "value": "", "description": "每行格式 00:00-07:59=0.5，按面板时间，包含起止分钟；不可跨天、重叠。" },
+        "enabled": { "type": "boolean", "label": "启用用户同步", "value": false, "description": "停用后隐藏节点，并在下次成功轮询时清空授权。" },
+        "show": { "type": "boolean", "label": "在订阅中显示", "value": false, "description": "仅隐藏不会撤销已有凭据。Surge 下发需要 SurgeVless 1.2.0+。" }
+      },
+      "actions": { "create": true, "edit": true, "delete": true }
+    },
+    "groups": {
+      "version": 1,
+      "title": "权限组对照",
+      "description": "在原生权限组管理中维护。新增或编辑节点时填写对应 ID。",
+      "id_field": "id",
+      "api": { "list": "/plugin/snell-manager/groups/fetch" },
+      "columns": [
+        { "key": "name", "title": "权限组", "type": "string", "searchable": true },
+        { "key": "id", "title": "ID", "type": "number" }
+      ],
+      "form": {},
+      "actions": { "create": false, "edit": false, "delete": false }
+    }
+  }
+}

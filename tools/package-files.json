@@ -78,6 +78,17 @@
     "config.json",
     "database/migrations/2026_11_20_000002_create_whale_login_devices_table.php"
   ],
+  "SnellManager": [
+    "Controllers/AdminController.php",
+    "NodeInput.php",
+    "Nodes.php",
+    "Plugin.php",
+    "ProtectNodes.php",
+    "README.md",
+    "Subscription.php",
+    "config.json",
+    "routes/api.php"
+  ],
   "SurgeVless": [
     "Plugin.php",
     "README.md",

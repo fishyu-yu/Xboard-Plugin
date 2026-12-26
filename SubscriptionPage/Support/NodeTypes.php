@@ -14,7 +14,7 @@ final class NodeTypes
         'shadowsocks' => 'Shadowsocks', 'vmess' => 'VMess', 'vless' => 'VLESS',
         'trojan' => 'Trojan', 'hysteria' => 'Hysteria', 'hysteria2' => 'Hysteria 2',
         'tuic' => 'TUIC', 'anytls' => 'AnyTLS', 'socks' => 'SOCKS5',
-        'http' => 'HTTP', 'naive' => 'Naive', 'mieru' => 'Mieru',
+        'http' => 'HTTP', 'naive' => 'Naive', 'mieru' => 'Mieru', 'snell' => 'Snell',
     ];
 
     public static function forUser($user, Request $request): array
@@ -22,7 +22,12 @@ final class NodeTypes
         try {
             // Use the same permission-aware source and plugin filter as Xboard's subscription.
             $servers = ServerService::getAvailableServers($user);
-            $servers = HookManager::filter('client.subscribe.servers', $servers, $user, $request);
+            $request->attributes->set('subscription_page.labels', true);
+            try {
+                $servers = HookManager::filter('client.subscribe.servers', $servers, $user, $request);
+            } finally {
+                $request->attributes->remove('subscription_page.labels');
+            }
 
             return is_iterable($servers) ? self::fromServers($servers, $request) : [];
         } catch (\Throwable $exception) {

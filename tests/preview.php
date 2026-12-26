@@ -26,6 +26,7 @@ $states = [
 ];
 $state = $request->query('state', 'active');
 $user = new FixtureUser($states[$state] ?? []);
+if ($request->query('nodes') === 'snell') $user->servers[] = ['type' => 'snell', 'name' => '香港 03'];
 if ($request->query('nodes') === 'missing') $user->serverLookupFails = true;
 if ($request->query('nodes') === 'empty') $user->servers = [];
 $response = subscriptionResponse($request, $user);

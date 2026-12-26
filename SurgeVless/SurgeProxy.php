@@ -8,7 +8,7 @@ use App\Utils\Helper;
 
 final class SurgeProxy
 {
-    public const TYPES = ['vless', 'vmess', 'trojan', 'tuic', 'hysteria', 'shadowsocks', 'anytls', 'socks', 'http'];
+    public const TYPES = ['vless', 'vmess', 'trojan', 'tuic', 'hysteria', 'shadowsocks', 'anytls', 'socks', 'http', 'snell'];
 
     private const SS_CIPHERS = [
         '2022-blake3-aes-128-gcm', '2022-blake3-aes-256-gcm',
@@ -31,6 +31,9 @@ final class SurgeProxy
 
         $policy = match ($type) {
             'vless', 'vmess', 'trojan' => XrayOptions::make($type, $password, $settings, $host),
+            'snell' => ($settings['version'] ?? null) === 6 && ($settings['mode'] ?? null) === 'default'
+                && preg_match('/\A[a-zA-Z0-9_-]{12,255}\z/', $password)
+                ? ['snell', ['psk' => $password, 'version' => 6]] : null,
             'shadowsocks' => self::shadowsocks($password, $settings),
             'hysteria', 'tuic' => self::quic($type, $password, $settings, $server['ports'] ?? null),
             'anytls', 'socks', 'http' => self::standard($type, $password, $settings),

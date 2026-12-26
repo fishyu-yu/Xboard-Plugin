@@ -15,6 +15,7 @@ $codes = [
     'WhaleDevices' => 'whale_devices',
     'WhaleLoginDevices' => 'whale_login_devices',
     'SurgeVless' => 'surge_vless',
+    'SnellManager' => 'snell_manager',
 ];
 if (!isset($codes[$plugin]) || $argc > 3 || (isset($argv[2]) && !$checkOnly)) {
     throw new InvalidArgumentException('Usage: php tools/package.php <' . implode('|', array_keys($codes)) . '> [--check]');
@@ -69,6 +70,7 @@ $requiredFiles = match ($plugin) {
     'SubscriptionGuard' => ['config.json', 'Plugin.php', 'README.md', 'Support/BlockedSubscription.php'],
     'WhaleDevices' => ['config.json', 'Plugin.php', 'README.md', 'OnlineDevices.php'],
     'WhaleLoginDevices' => ['config.json', 'Plugin.php', 'README.md', 'RouteScope.php', 'SessionMiddleware.php', 'Sessions.php', 'database/migrations/2026_11_20_000002_create_whale_login_devices_table.php'],
+    'SnellManager' => ['config.json', 'Plugin.php', 'README.md', 'Controllers/AdminController.php', 'routes/api.php', 'NodeInput.php', 'Nodes.php', 'ProtectNodes.php', 'Subscription.php'],
     'SurgeVless' => ['config.json', 'Plugin.php', 'README.md', 'SurgeProtocol.php', 'SurgeProxy.php', 'XrayOptions.php', 'THIRD_PARTY_NOTICES.md'],
     'RealNameVerify' => [
         'config.json', 'Plugin.php', 'README.md', 'Support/Verification.php', 'Support/DiditClient.php',
