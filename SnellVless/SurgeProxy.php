@@ -31,8 +31,7 @@ final class SurgeProxy
 
         $policy = match ($type) {
             'vless', 'vmess', 'trojan' => XrayOptions::make($type, $password, $settings, $host),
-            'snell' => ($settings['version'] ?? null) === 6 && ($settings['mode'] ?? null) === 'default'
-                && preg_match('/\A[a-zA-Z0-9_-]{12,255}\z/', $password)
+            'snell' => Snell::valid($server)
                 ? ['snell', ['psk' => $password, 'version' => 6]] : null,
             'shadowsocks' => self::shadowsocks($password, $settings),
             'hysteria', 'tuic' => self::quic($type, $password, $settings, $server['ports'] ?? null),

@@ -56,7 +56,7 @@ $router->get('api/s/{token}', [ClientController::class, 'subscribe'])->middlewar
 $router->getRoutes()->refreshNameLookups();
 $manager = new PluginManager();
 $tables = Schema::getTableListing();
-foreach (['snell_manager' => $archive, 'surge_vless' => dirname($archive) . '/SurgeVless-1.2.0.zip',
+foreach (['snell_manager' => $archive, 'surge_vless' => dirname($archive) . '/SnellVless-2.0.0.zip',
     'subscription_page' => dirname($archive) . '/SubscriptionPage-1.2.0.zip'] as $code => $zip) {
     must($manager->upload(new UploadedFile($zip, basename($zip), test: true)), "upload $code");
     must($manager->install($code) && $manager->enable($code), "install and enable $code");
@@ -96,12 +96,11 @@ $node = Server::findOrFail($id);
 must($node->type === 'snell' && $node->group_ids === ['8'] && $node->tags === ['香港', 'Asia'], 'real snell row, string groups, tag normalization');
 must(body(hit($fetch, input: ['search' => 'hk', 'current' => 1, 'pageSize' => 20], headers: $headers))[0]['group_ids'] === '8', 'edit form data');
 must(body(hit($native . 'getNodes', headers: $headers))[0]['type'] === 'snell', 'native node list');
-foreach (['save', 'update', 'copy', 'drop', 'batchUpdate', 'batchDelete'] as $action) {
-    must(hit($native . $action, 'POST', ['id' => $id, 'ids' => [$id]], $headers)->getStatusCode() === 409, "guard $action");
-}
+must(hit($native . 'save', 'POST', ['id' => $id, 'type' => 'trojan'], $headers)->getStatusCode() === 409, 'no conversion');
+must(hit($native . 'drop', 'POST', ['id' => $id], $headers)->getStatusCode() === 409, 'native delete guard');
 must(hit($root . 'nodes/delete', 'POST', ['id' => $id], $headers)->getStatusCode() === 409, 'active delete rejected');
 $other = Server::create(['type' => 'trojan', 'group_ids' => ['8'], 'name' => 'Normal', 'host' => 't.example.test', 'rate' => 1,
-    'port' => '443', 'server_port' => 443, 'show' => true, 'protocol_settings' => []]);
+    'port' => '443', 'server_port' => 443, 'show' => true, 'protocol_settings' => ['network' => 'tcp']]);
 try {
     hit($save, 'POST', ['id' => $other->id] + $input, $headers);
     throw new RuntimeException('foreign update allowed');
@@ -141,6 +140,8 @@ must(count($pull()) === 1 && $profile($owner)->getStatusCode() === 403, 'expiry 
 $owner->update(['expired_at' => null]);
 fwrite(STDOUT, "PASS V2 user snapshot, Surge UUID separation, types, tags, other formats, limits and bans\n");
 
+require __DIR__ . '/snell_native.php';
+require __DIR__ . '/snell_clients.php';
 Bus::fake();
 Redis::swap(new class { public function sadd(...$values): void {} });
 must(hit('v2/server/report', 'POST', $nodeAuth + ['traffic' => [$owner->id => [20, 40]]])->isSuccessful(), 'V2 traffic report');

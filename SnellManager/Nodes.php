@@ -4,12 +4,32 @@ declare(strict_types=1);
 
 namespace Plugin\SnellManager;
 
+use App\Models\Plugin as StoredPlugin;
 use App\Models\Server;
+use App\Models\ServerGroup;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class Nodes
 {
+    public static function authorize(bool $write = false): void
+    {
+        $user = Auth::guard('sanctum')->user();
+        abort_unless($user && $user->is_admin && !$user->banned, 403);
+        $query = StoredPlugin::query()->useWritePdo()->where('code', 'snell_manager');
+        if ($write) $query->lockForUpdate();
+        abort_unless($query->first()?->is_enabled, 404);
+    }
+
+    public static function checkGroups(array $groups): void
+    {
+        if (!$groups || ServerGroup::whereIn('id', $groups)->count() !== count($groups)) {
+            throw ValidationException::withMessages(['group_ids' => '权限组不存在，请核对节点权限组。']);
+        }
+    }
+
     public static function managed(): Builder
     {
         return Server::query()->where('type', 'snell')->where('code', 'like', 'snell-manager-%');
@@ -20,6 +40,9 @@ final class Nodes
         if (!$node->exists) {
             $node->type = 'snell';
             $node->code = 'snell-manager-' . bin2hex(random_bytes(12));
+        }
+        if (isset($data['code']) && Server::where('code', $data['code'])->where('id', '!=', $node->id ?? 0)->exists()) {
+            throw ValidationException::withMessages(['code' => '自定义节点 ID 已占用。']);
         }
         $node->fill($data);
         $settings = ['version' => 6, 'mode' => 'default'];
@@ -34,6 +57,12 @@ final class Nodes
             'protocol_settings' => json_encode($settings, JSON_THROW_ON_ERROR),
         ]));
         $node->saveOrFail();
+        if ($node->enabled) {
+            // ServerService::getServer prefers a matching code over the numeric primary key.
+            if (Server::where('code', (string) $node->id)->exists()) {
+                throw ValidationException::withMessages(['id' => '此 ID 与已有节点的数字 code 冲突，请先调整该 code。']);
+            }
+        }
     }
 
     public static function pauseAll(): void
@@ -47,10 +76,15 @@ final class Nodes
         });
     }
 
-    public static function row(Server $node): array
+    public static function groups(Server $node): array
     {
         $settings = json_decode($node->getRawOriginal('protocol_settings') ?? '{}', true);
-        $groups = $node->enabled ? $node->group_ids : ($settings['paused_groups'] ?? []);
+        return $node->enabled ? ($node->group_ids ?? []) : ($settings['paused_groups'] ?? []);
+    }
+
+    public static function row(Server $node): array
+    {
+        $groups = self::groups($node);
         $host = str_contains($node->host, ':') ? "[{$node->host}]" : $node->host;
         $schedule = array_map(static fn ($range) => $range['start'] . '-' . $range['end'] . '=' . $range['rate'],
             $node->rate_time_enable ? $node->rate_time_ranges : []);

@@ -79,6 +79,8 @@
     "database/migrations/2026_11_20_000002_create_whale_login_devices_table.php"
   ],
   "SnellManager": [
+    "AdminBundle.php",
+    "routes/web.php",
     "Controllers/AdminController.php",
     "NodeInput.php",
     "Nodes.php",
@@ -89,7 +91,17 @@
     "config.json",
     "routes/api.php"
   ],
-  "SurgeVless": [
+  "SnellVless": [
+    "Clients.php",
+    "Links.php",
+    "ProviderProtocol.php",
+    "RocketProtocol.php",
+    "StashProtocol.php",
+    "SurfboardProtocol.php",
+    "YamlGroups.php",
+    "MetaProtocol.php",
+    "SingBoxProtocol.php",
+    "Snell.php",
     "Plugin.php",
     "README.md",
     "SurgeProtocol.php",

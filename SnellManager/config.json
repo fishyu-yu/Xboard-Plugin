@@ -1,19 +1,19 @@
 {
   "name": "Snell 节点管理",
   "code": "snell_manager",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "feature",
-  "description": "管理 xboard-snell v2 的 Snell v6 节点。使用 V2 HTTPS 轮询，Surge 订阅需另启用 SurgeVless 1.2.0+。",
+  "description": "在原生「节点管理」新增、编辑 Snell v6 节点。未适配的后台使用备用入口。配合 SnellVless 2.0.0+ 下发订阅。",
   "author": "Xboard Plugin",
   "config": {},
   "admin_menus": [
-    { "id": "snell-nodes", "title": "Snell 节点", "path": "nodes", "icon": "server", "label": "v6" },
+    { "id": "snell-nodes", "title": "Snell 节点（备用）", "path": "nodes", "icon": "server", "label": "v6" },
     { "id": "snell-groups", "title": "权限组对照", "path": "groups", "icon": "users" }
   ],
   "admin_crud": {
     "nodes": {
       "version": 1,
-      "title": "Snell 节点",
+      "title": "Snell 节点（备用）",
       "description": "固定 v6 / default。先启用并隐藏节点，在 xboard-snell 配置 node_id 和监听端口，验证后再公开。删除前先停用，确认用户已清空并停止节点进程。",
       "id_field": "id",
       "api": {
@@ -45,7 +45,7 @@
         "rate": { "type": "string", "label": "基础流量倍率", "required": true, "value": "1.00", "description": "最多两位小数，0 表示不计费。" },
         "schedule": { "type": "text", "label": "分时倍率（可选）", "value": "", "description": "每行格式 00:00-07:59=0.5，按面板时间，包含起止分钟；不可跨天、重叠。" },
         "enabled": { "type": "boolean", "label": "启用用户同步", "value": false, "description": "停用后隐藏节点，并在下次成功轮询时清空授权。" },
-        "show": { "type": "boolean", "label": "在订阅中显示", "value": false, "description": "仅隐藏不会撤销已有凭据。Surge 下发需要 SurgeVless 1.2.0+。" }
+        "show": { "type": "boolean", "label": "在订阅中显示", "value": false, "description": "仅隐藏不会撤销已有凭据。下发需要 SnellVless 2.0.0+。" }
       },
       "actions": { "create": true, "edit": true, "delete": true }
     },

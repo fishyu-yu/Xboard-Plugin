@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Plugin\SnellManager;
 
-use App\Protocols\Surge;
 use Illuminate\Http\Request;
 
 final class Subscription
@@ -19,8 +18,6 @@ final class Subscription
         if (!in_array('snell', array_column($servers, 'type'), true) && !$explicit) return $servers;
         $include = (!$types || $types === ['all'] || $explicit)
             && data_get($user, 'u', 0) + data_get($user, 'd', 0) < data_get($user, 'transfer_enable', 0);
-        $flag = $request->input('flag') ?? $request->userAgent() ?? '';
-        $surge = is_string($flag) && app('protocols.manager')->matchProtocolClassName(strtolower($flag)) === Surge::class;
         $filter = $request->input('filter');
         $keywords = is_string($filter) && mb_strlen($filter) <= 20 ? self::split($filter) : [];
         $remaining = $pending = [];
@@ -34,13 +31,13 @@ final class Subscription
                 || !str_starts_with((string) ($server['code'] ?? ''), 'snell-manager-')) continue;
             if ($request->attributes->get('subscription_page.labels') === true) {
                 $remaining[] = $server;
-            } elseif ($surge && self::matches($server, $keywords)) {
+            } elseif (self::matches($server, $keywords)) {
                 $server['password'] = data_get($user, 'uuid');
                 $server['protocol_settings'] = ['version' => 6, 'mode' => 'default'];
                 $pending[] = $server;
             }
         }
-        // Keep only the authorized, filtered rows on this request until the Surge exporter is resolved.
+        // Only a compatible exporter consumes these rows, after the host's native type whitelist.
         if ($pending) $request->attributes->set(self::PENDING, [$user, $pending]);
         return $remaining;
     }

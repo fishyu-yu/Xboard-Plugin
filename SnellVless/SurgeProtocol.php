@@ -10,7 +10,7 @@ use GuzzleHttp\Psr7\Uri;
 
 // Template fields follow Xboard's Surge exporter.
 // See THIRD_PARTY_NOTICES.md for the upstream MIT license.
-final class SurgeProtocol extends Surge
+class SurgeProtocol extends Surge
 {
     public $allowedProtocols = SurgeProxy::TYPES;
 
@@ -18,14 +18,19 @@ final class SurgeProtocol extends Surge
     // The supported Surge versions for this exporter already include Hysteria 2.
     protected $protocolRequirements = [];
 
+    protected string $format = 'surge';
+
     public function handle()
     {
-        $template = subscribe_template('surge');
+        $template = subscribe_template($this->format);
         if ($template === null) {
-            $defaultTemplate = base_path(self::DEFAULT_TEMPLATE_FILE);
+            $defaultTemplate = base_path($this->format === 'surfboard' ? \App\Protocols\Surfboard::DEFAULT_TEMPLATE_FILE : self::DEFAULT_TEMPLATE_FILE);
             $template = is_readable($defaultTemplate) ? file_get_contents($defaultTemplate) : null;
         }
         if (!is_string($template) || !str_contains($template, '$proxies')) {
+            if ($this->format === 'surfboard') {
+                return response('Surfboard template must contain $proxies.', 422, ['Content-Type' => 'text/plain; charset=UTF-8']);
+            }
             return parent::handle();
         }
 
@@ -33,7 +38,7 @@ final class SurgeProtocol extends Surge
         $names = [];
         $occupied = self::policyNames($template);
         foreach ($this->servers as $server) {
-            $line = SurgeProxy::render($server);
+            $line = $this->renderProxy($server);
             if ($line === null) {
                 continue;
             }
@@ -49,13 +54,13 @@ final class SurgeProtocol extends Surge
             $lines[] = $candidate . ' = ' . $line . "\r\n";
         }
         if ($lines === []) {
-            return response('No compatible nodes are available for Surge.', 422, ['Content-Type' => 'text/plain; charset=UTF-8']);
+            return response('No compatible nodes are available.', 422, ['Content-Type' => 'text/plain; charset=UTF-8']);
         }
         $request = request();
         $domain = $request->header('Host');
         $url = Helper::getSubscribeUrl($this->user['token'], $domain ? 'https://' . $domain : null);
-        $query = ['flag' => 'surge'];
-        foreach (['types', 'filter'] as $key) {
+        $query = ['flag' => $this->format];
+        foreach (['types', 'filter', 'snell'] as $key) {
             $value = $request->input($key);
             if (is_string($value) && $value !== '') {
                 $query[$key] = $value;
@@ -76,6 +81,11 @@ final class SurgeProtocol extends Surge
             'Cache-Control' => 'private, no-store',
             'Content-Disposition' => "attachment;filename*=UTF-8''" . rawurlencode($appName) . '.conf',
         ]);
+    }
+
+    protected function renderProxy(array $server): ?string
+    {
+        return SurgeProxy::render($server);
     }
 
     private static function policyNames(string $template): array

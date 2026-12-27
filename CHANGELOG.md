@@ -3,6 +3,12 @@
 版本以每个插件的 `config.json` 为准，分别采用 SemVer 和 `<插件目录>/v<版本>` 标签。
 本记录不把本地模拟测试等同于生产验收，也不追溯撤销旧版本已合法授予的许可。
 
+## 未发布 — SnellManager 1.1.0、SnellVless 2.0.0
+
+- 在已核对的 Xboard 原生后台中支持选择、创建、编辑、复制、筛选及批量管理 Snell。未知后台构建保持原样并提供备用管理入口。无需修改宿主源码或迁移数据库。
+- SurgeVless 更名为 SnellVless，保留内部标识 `surge_vless`，支持原地升级。新增 Whale / Mihomo、sing-box、Stash、Surfboard 和客户端专用 Snell v6 输出；Shadowrocket 链接为实验性适配。
+- 升级 SnellManager 会暂停受管节点，保留 ID、用量及权限组。请重载 PHP / Octane，核对权限组后重新开启同步和订阅显示。
+
 ## 2026-12-27 — SnellManager 1.0.0、SurgeVless 1.2.0、SubscriptionPage 1.2.0
 
 - 新增 Snell 节点管理和权限组对照页。原生节点表存储 `type=snell`，支持独立连接与监听端口、标签、分时倍率、隐藏和停用。停用节点、禁用或升级插件会暂停授权，重新启用时需逐一核对权限组。无数据库迁移。
