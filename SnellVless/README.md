@@ -1,13 +1,13 @@
-# SnellVless · 多客户端订阅 2.0.0
+# SnellVless · 多客户端订阅 2.1.0
 
 `SnellVless` 是原 `SurgeVless` 的升级版。内部插件 code 保持 `surge_vless`，所以从旧版升级不会创建重复插件；显示名、源码目录和 ZIP 名称改为 SnellVless。Xboard 上传时按 code 安装到 `plugins/SurgeVless/`；手动部署也要沿用该路径和命名空间，不能同时放置两份。
 
-它优先保证 Snell v6 / default 的下发，同时保留原有 VLESS、VMess、Trojan、TUIC、Hysteria 2、Shadowsocks、AnyTLS、SOCKS5 和 HTTP 导出。Snell 节点由 `SnellManager 1.1.0+` 在 Xboard 原生节点管理中创建。
+它优先保证 Snell v6 / default 的下发，同时保留原有 VLESS、VMess、Trojan、TUIC、Hysteria 2、Shadowsocks、AnyTLS、SOCKS5 和 HTTP 导出。Snell 节点由 `SnellManager 1.2.0+` 在 Xboard 原生节点管理中创建。
 
 ## 安装与升级
 
-1. 备份并安排维护窗口。升级 `SnellManager-1.1.0.zip` 会暂停受管节点，保留原有 ID、用量和待恢复权限组。
-2. 上传 `SnellVless-2.0.0.zip`，Xboard 会识别旧的 `surge_vless` 记录并原地升级。不要先卸载 `SurgeVless`。
+1. 备份并安排维护窗口。升级 `SnellManager-1.2.0.zip` 会暂停受管节点，保留原有 ID、用量和待恢复权限组。
+2. 上传 `SnellVless-2.1.0.zip`，Xboard 会识别旧的 `surge_vless` 记录并原地升级。不要先卸载 `SurgeVless`。
 3. 重载 PHP / Octane 工作进程。无需数据库迁移。
 4. 在原生节点管理中核对权限组，打开用户同步和订阅显示。使用原订阅地址；客户端会按 `flag`、User-Agent 和版本选择输出格式。
 
@@ -15,7 +15,7 @@
 
 - Whale / FlClash / Mihomo：`flag=flclash` 输出 Clash Meta YAML，包含 Snell v6 和原有 VLESS。Whale 3.4.4 / 内置 Mihomo 已通过离线 `config.validate` 校验。
 - sing-box：输出 JSON Snell outbound，要求 1.14.0+。
-- Surge：输出 Snell policy，支持 `flag=surge` 和 `types=snell`。
+- Surge：输出 Snell policy，支持 `flag=surge` 和 `types=snell`。启用 [ShadowTLS v3](../SnellManager/README.md#shadowtls-v3可选仅-surge) 时限 Surge iOS 6.0+ / Mac 6.12+，其他格式跳过该节点。Snell v6 组合须真机验证后再开放。
 - Stash、Surfboard：输出各自的完整配置格式。
 - Egern、SMProxy、Corduit：通过客户端识别或显式请求生成对应 Snell v6 provider / link。
 - Shadowrocket：输出实验性 v6 Base64 URI；建议先用测试账户实机验证。
@@ -59,9 +59,9 @@ Snell HK = snell, hk.example.test, 443, psk=<用户UUID>, version=6
 
 ## Xboard 与 Surge 的协议对照
 
-| 协议 | 原生 Xboard Surge 导出 | 插件 2.0.0 |
+| 协议 | 原生 Xboard Surge 导出 | 插件 2.1.0 |
 | --- | --- | --- |
-| Snell | 无原生节点类型 | 配合 SnellManager 1.1.0+，追加已授权的 v6 / default 节点，使用当前用户 UUID 作为 PSK |
+| Snell | 无原生节点类型 | 配合 SnellManager 1.2.0+，追加已授权的 v6 / default 节点，使用当前用户 UUID 作为 PSK |
 | VLESS | 白名单和生成器均缺少 VLESS | TCP、WebSocket、HTTPUpgrade、gRPC、XHTTP。按传输组合支持无 TLS、TLS、REALITY、Vision 和 VLESS Encryption |
 | TUIC | 整类漏导 | v4 使用 token，v5 使用 UUID 与密码。传递 SNI、ALPN、证书校验和端口跳跃 |
 | Trojan、VMess | Trojan 丢失 WebSocket；VMess 只有 TCP 和基础 WebSocket 映射 | 输出 TCP、WebSocket 和 HTTPUpgrade，保留路径、Host 和握手请求头。Trojan 使用 TLS |

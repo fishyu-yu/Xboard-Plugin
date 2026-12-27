@@ -8,6 +8,7 @@ use App\Utils\Helper;
 
 final class SurgeProxy
 {
+    public const SNELL_SHADOW_TLS = 3;
     public const TYPES = ['vless', 'vmess', 'trojan', 'tuic', 'hysteria', 'shadowsocks', 'anytls', 'socks', 'http', 'snell'];
 
     private const SS_CIPHERS = [
@@ -43,6 +44,15 @@ final class SurgeProxy
         }
 
         [$keyword, $options] = $policy;
+        if ($type === 'snell' && !empty($settings['shadow_tls_enabled'])) {
+            $secret = $settings['shadow_tls_password'] ?? null;
+            $sni = $settings['shadow_tls_sni'] ?? null;
+            if (!is_string($secret) || !preg_match('/\A[A-Za-z0-9_-]{16,64}\z/', $secret)
+                || !is_string($sni) || !str_contains($sni, '.') || str_ends_with($sni, '.') || filter_var($sni, FILTER_VALIDATE_IP)
+                || !filter_var($sni, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) return null;
+            $options += ['mode' => 'default', 'shadow-tls-password' => $secret,
+                'shadow-tls-version' => self::SNELL_SHADOW_TLS, 'shadow-tls-sni' => $sni];
+        }
         $parts = [$keyword, $host, $port];
         foreach ($options as $key => $value) {
             if ($value === null) {

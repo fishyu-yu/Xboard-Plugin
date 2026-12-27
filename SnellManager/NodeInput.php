@@ -47,7 +47,7 @@ final class NodeInput
         ];
     }
 
-    public static function native(Request $request, \App\Models\Server $node): array
+    public static function native(Request $request, \App\Models\Server $node, ?string $encrypted): array
     {
         $raw = $request->validate([
             'group_ids' => 'required|array|max:100', 'group_ids.*' => 'integer|min:1',
@@ -57,7 +57,9 @@ final class NodeInput
             'rate_time_ranges.*.start' => 'required|date_format:H:i', 'rate_time_ranges.*.end' => 'required|date_format:H:i',
             'rate_time_ranges.*.rate' => 'required|numeric|min:0',
             'transfer_enable' => 'nullable|integer|min:0', 'machine_id' => 'prohibited', 'parent_id' => 'nullable|in:0',
-            'protocol_settings' => 'nullable|array:version,mode', 'protocol_settings.version' => 'sometimes|in:6',
+            'protocol_settings' => 'nullable|array:version,mode,shadow_tls_enabled,shadow_tls_sni',
+            'protocol_settings.shadow_tls_enabled' => 'sometimes|boolean',
+            'protocol_settings.shadow_tls_sni' => 'nullable', 'protocol_settings.version' => 'sometimes|in:6',
             'protocol_settings.mode' => 'sometimes|in:default', 'psk' => 'prohibited',
         ]);
         $ranges = empty($raw['rate_time_enable']) ? [] : ($raw['rate_time_ranges'] ?? []);
@@ -68,6 +70,7 @@ final class NodeInput
             'enabled' => $request->input('enabled') ?? $node->enabled ?? false,
         ] + $request->only(['host', 'name', 'port', 'server_port', 'rate']));
         $data = self::parse($form);
+        $data['shadow_tls'] = ShadowTls::normalize($raw['protocol_settings'] ?? [], $node, $encrypted);
         $data['transfer_enable'] = $raw['transfer_enable'] ?? $node->transfer_enable ?? 0;
         if (!empty($raw['code'])) $data['code'] = 'snell-manager-' . $raw['code'];
         return $data;

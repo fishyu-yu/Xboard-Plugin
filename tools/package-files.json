@@ -86,6 +86,7 @@
     "Nodes.php",
     "Plugin.php",
     "ProtectNodes.php",
+    "ShadowTls.php",
     "README.md",
     "Subscription.php",
     "config.json",

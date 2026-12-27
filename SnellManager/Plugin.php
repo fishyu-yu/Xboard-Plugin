@@ -22,7 +22,7 @@ final class Plugin extends AbstractPlugin
         }
         $this->filter('server.users.get', [self::class, 'users'], PHP_INT_MAX);
         $this->filter('client.subscribe.servers', [Subscription::class, 'select'], PHP_INT_MAX);
-        $this->filter('surge_vless.servers', [Subscription::class, 'append']);
+        $this->filter('surge_vless.servers', [Subscription::class, 'appendSurge']);
         $this->filter('snell_vless.servers', [Subscription::class, 'append']);
     }
 
@@ -39,7 +39,7 @@ final class Plugin extends AbstractPlugin
         Nodes::pauseAll();
         HookManager::remove('server.users.get', [self::class, 'users']);
         HookManager::remove('client.subscribe.servers', [Subscription::class, 'select']);
-        HookManager::remove('surge_vless.servers', [Subscription::class, 'append']);
+        HookManager::remove('surge_vless.servers', [Subscription::class, 'appendSurge']);
         HookManager::remove('snell_vless.servers', [Subscription::class, 'append']);
     }
 }

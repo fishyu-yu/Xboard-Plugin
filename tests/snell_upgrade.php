@@ -27,9 +27,9 @@ $tables = Schema::getTableListing();
 $node = new Server();
 \Plugin\SnellManager\Nodes::store($node, ['name' => 'Legacy', 'enabled' => true, 'show' => true, 'rate' => 1,
     'group_ids' => ['8'], 'tags' => ['legacy'], 'host' => 'old.example.test', 'port' => '443', 'server_port' => 443, 'u' => 12, 'd' => 13]);
-must($upload(dirname($archive) . '/SnellVless-2.0.0.zip') && $upload($archive), 'upgrade both existing installations');
+must($upload(dirname($archive) . '/SnellVless-2.1.0.zip') && $upload($archive), 'upgrade both existing installations');
 must(Plugin::pluck('id', 'code')->all() === $before && $tables === Schema::getTableListing(), 'no duplicate plugin or migration');
-must(Plugin::whereCode('surge_vless')->value('version') === '2.0.0' && Plugin::whereCode('snell_manager')->value('version') === '1.1.0', 'both version records updated');
+must(Plugin::whereCode('surge_vless')->value('version') === '2.1.0' && Plugin::whereCode('snell_manager')->value('version') === '1.2.0', 'both version records updated');
 $updated = $node->fresh();
 must($updated->code === $node->code && !$updated->enabled && !$updated->show && $updated->group_ids === []
     && $updated->u === 12 && $updated->d === 13 && json_decode($updated->getRawOriginal('protocol_settings'), true)['paused_groups'] === ['8'],

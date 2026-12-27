@@ -44,8 +44,10 @@ final class Nodes
         if (isset($data['code']) && Server::where('code', $data['code'])->where('id', '!=', $node->id ?? 0)->exists()) {
             throw ValidationException::withMessages(['code' => '自定义节点 ID 已占用。']);
         }
+        $shadow = $data['shadow_tls'] ?? ShadowTls::stored($node);
+        unset($data['shadow_tls']);
         $node->fill($data);
-        $settings = ['version' => 6, 'mode' => 'default'];
+        $settings = ['version' => 6, 'mode' => 'default'] + $shadow;
         // Server-token sync does not check enabled. An empty group list revokes users even without the plugin.
         if (!$node->enabled) {
             $settings['paused_groups'] = $data['group_ids'];
@@ -56,7 +58,13 @@ final class Nodes
         $node->setRawAttributes(array_replace($node->getAttributes(), [
             'protocol_settings' => json_encode($settings, JSON_THROW_ON_ERROR),
         ]));
-        $node->saveOrFail();
+        try {
+            $node->saveOrFail();
+        } catch (\Illuminate\Database\QueryException $e) {
+            // QueryException interpolates JSON bindings into its message.
+            if (!isset($shadow['shadow_tls_password'])) throw $e;
+            throw ValidationException::withMessages(['shadow_tls' => 'Snell 节点保存失败，请检查数据库和节点配置。']);
+        }
         if ($node->enabled) {
             // ServerService::getServer prefers a matching code over the numeric primary key.
             if (Server::where('code', (string) $node->id)->exists()) {
@@ -95,6 +103,7 @@ final class Nodes
             'schedule' => implode("\n", $schedule), 'group_ids' => implode(', ', $groups ?? []),
             'tags' => implode(', ', $node->tags ?? []), 'show' => $node->show, 'enabled' => $node->enabled,
             'state' => !$node->enabled ? 'off' : ($node->show ? 'public' : 'hidden'),
+            'shadow_tls_enabled' => !empty(ShadowTls::stored($node)['shadow_tls_enabled']),
             'last_check_at' => $node->last_check_at,
         ];
     }

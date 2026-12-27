@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Plugin\SnellManager;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Plugin\SurgeVless\SurgeProxy;
 
 final class Subscription
 {
@@ -29,11 +31,11 @@ final class Subscription
             }
             if (!$include || empty($server['enabled']) || empty($server['show'])
                 || !str_starts_with((string) ($server['code'] ?? ''), 'snell-manager-')) continue;
+            $server['protocol_settings'] = ['version' => 6, 'mode' => 'default'];
             if ($request->attributes->get('subscription_page.labels') === true) {
                 $remaining[] = $server;
             } elseif (self::matches($server, $keywords)) {
                 $server['password'] = data_get($user, 'uuid');
-                $server['protocol_settings'] = ['version' => 6, 'mode' => 'default'];
                 $pending[] = $server;
             }
         }
@@ -42,12 +44,41 @@ final class Subscription
         return $remaining;
     }
 
-    public static function append(array $servers, $user, Request $request): array
+    public static function appendSurge(array $servers, $user, Request $request): array
+    {
+        $supported = defined(SurgeProxy::class . '::SNELL_SHADOW_TLS') && SurgeProxy::SNELL_SHADOW_TLS === 3;
+        if (preg_match('~surge(?:[ /]+(ios|mac))?[/ ]+v?(\d+\.\d+(?:\.\d+)?)~i', $request->userAgent() ?? '', $m)) {
+            $supported = $supported && version_compare($m[2], strtolower($m[1]) === 'mac' ? '6.12' : '6.0', '>=');
+        }
+        return self::append($servers, $user, $request, $supported);
+    }
+
+    public static function append(array $servers, $user, Request $request, bool $shadowTls = false): array
     {
         $pending = $request->attributes->get(self::PENDING);
         $request->attributes->remove(self::PENDING);
         if (!$pending || $pending[0] !== $user) return $servers;
-        return array_merge($servers, $pending[1]);
+        // Only reload the already authorized rows. Xboard's serialized Server omits Snell settings.
+        $nodes = Nodes::managed()->useWritePdo()->whereIn('id', array_column($pending[1], 'id'))
+            ->where('enabled', true)->where('show', true)->whereJsonContains('group_ids', (string) data_get($user, 'group_id'))
+            ->get(['id', 'host', 'port', 'protocol_settings'])->keyBy('id');
+        foreach ($pending[1] as $server) {
+            $node = $nodes->get($server['id']);
+            if (!$node || $node->host !== $server['host'] || (int) $node->port !== (int) $server['port']) continue;
+            $settings = ShadowTls::stored($node);
+            if (!empty($settings['shadow_tls_enabled'])) {
+                if (!$shadowTls) continue;
+                $password = ShadowTls::password($settings);
+                if ($password === null || !ShadowTls::validSni($settings['shadow_tls_sni'] ?? null)) {
+                    Log::warning('ShadowTLS 配置无效，已跳过 Snell 节点。', ['node_id' => $node->id]);
+                    continue;
+                }
+                $server['protocol_settings'] += ['shadow_tls_enabled' => true, 'shadow_tls_sni' => $settings['shadow_tls_sni'],
+                    'shadow_tls_password' => $password];
+            }
+            $servers[] = $server;
+        }
+        return $servers;
     }
 
     private static function split(mixed $input): array

@@ -12,12 +12,32 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Plugin\SnellManager\NodeInput;
 use Plugin\SnellManager\Nodes;
+use Plugin\SnellManager\ShadowTls;
 
 final class AdminController
 {
     public function nodes(Request $request): JsonResponse
     {
         return $this->listing($request, Nodes::managed(), true);
+    }
+
+    public function shadowTls(Request $request): JsonResponse
+    {
+        Nodes::authorize();
+        $request->validate(['id' => 'required|integer|min:1']);
+        $settings = ShadowTls::stored(Nodes::managed()->findOrFail($request->integer('id')));
+        $sni = $settings['shadow_tls_sni'] ?? null;
+        return $this->json(['data' => [
+            'shadow_tls_enabled' => !empty($settings['shadow_tls_enabled']),
+            'shadow_tls_sni' => ShadowTls::validSni($sni) ? $sni : '',
+            'has_password' => ShadowTls::password($settings) !== null,
+        ]]);
+    }
+
+    public function generatePassword(): JsonResponse
+    {
+        Nodes::authorize();
+        return $this->json(['data' => ShadowTls::generate()]);
     }
 
     public function groups(Request $request): JsonResponse

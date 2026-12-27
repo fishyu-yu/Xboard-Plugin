@@ -33,7 +33,8 @@ $loader->setPsr4('Plugin\\', ["$dir/plugins"]);
 $app->useAppPath("$source/app");
 $app->register(Illuminate\Bus\BusServiceProvider::class);
 $app->register(Illuminate\Foundation\Providers\FoundationServiceProvider::class);
-config(['app.key' => 'test-only', 'v2board.secure_path' => 'admin/test', 'v2board.server_token' => 'test-node-token', 'v2board.server_ws_enable' => 0]);
+$app->register(Illuminate\Encryption\EncryptionServiceProvider::class);
+config(['app.key' => random_bytes(32), 'app.cipher' => 'AES-256-CBC', 'v2board.secure_path' => 'admin/test', 'v2board.server_token' => 'test-node-token', 'v2board.server_ws_enable' => 0]);
 foreach (['2025_01_05_131425_create_v2_server_table', '2025_01_10_152139_add_device_limit_column',
     '2025_07_13_224539_add_column_rate_time_ranges_to_v2_server_table', '2025_07_27_000001_create_v2_subscribe_templates_table',
     '2026_03_28_161536_add_traffic_fields_to_servers', '2026_04_11_000001_add_machine_support'] as $migration) {
@@ -46,7 +47,8 @@ $app->instance('protocols.manager', $protocols);
 $app->instance('protocols.flags', $protocols->getAllFlags());
 $router->aliasMiddleware('admin', Admin::class);
 $router->aliasMiddleware('server.v2', ServerV2::class);
-$router->middlewareGroup('log', []);
+(require "$source/database/migrations/2026_03_11_000001_replace_v2_log_with_admin_audit_log.php")->up();
+$router->aliasMiddleware('log', App\Http\Middleware\RequestLog::class);
 $router->middlewareGroup('api', []);
 $router->group(['prefix' => 'api/v2'], function ($router) {
     (new AdminRoute())->map($router);
@@ -56,7 +58,7 @@ $router->get('api/s/{token}', [ClientController::class, 'subscribe'])->middlewar
 $router->getRoutes()->refreshNameLookups();
 $manager = new PluginManager();
 $tables = Schema::getTableListing();
-foreach (['snell_manager' => $archive, 'surge_vless' => dirname($archive) . '/SnellVless-2.0.0.zip',
+foreach (['snell_manager' => $archive, 'surge_vless' => dirname($archive) . '/SnellVless-2.1.0.zip',
     'subscription_page' => dirname($archive) . '/SubscriptionPage-1.2.0.zip'] as $code => $zip) {
     must($manager->upload(new UploadedFile($zip, basename($zip), test: true)), "upload $code");
     must($manager->install($code) && $manager->enable($code), "install and enable $code");
@@ -142,6 +144,7 @@ fwrite(STDOUT, "PASS V2 user snapshot, Surge UUID separation, types, tags, other
 
 require __DIR__ . '/snell_native.php';
 require __DIR__ . '/snell_clients.php';
+require __DIR__ . '/snell_shadow_tls.php';
 Bus::fake();
 Redis::swap(new class { public function sadd(...$values): void {} });
 must(hit('v2/server/report', 'POST', $nodeAuth + ['traffic' => [$owner->id => [20, 40]]])->isSuccessful(), 'V2 traffic report');

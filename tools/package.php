@@ -72,7 +72,7 @@ $requiredFiles = match ($plugin) {
     'WhaleLoginDevices' => ['config.json', 'Plugin.php', 'README.md', 'RouteScope.php', 'SessionMiddleware.php', 'Sessions.php', 'database/migrations/2026_11_20_000002_create_whale_login_devices_table.php'],
     'SnellManager' => [
         'config.json', 'Plugin.php', 'README.md', 'Controllers/AdminController.php', 'routes/api.php',
-        'AdminBundle.php', 'routes/web.php', 'NodeInput.php', 'Nodes.php', 'ProtectNodes.php', 'Subscription.php',
+        'AdminBundle.php', 'routes/web.php', 'NodeInput.php', 'Nodes.php', 'ProtectNodes.php', 'ShadowTls.php', 'Subscription.php',
     ],
     'SnellVless' => [
         'config.json', 'Plugin.php', 'README.md', 'Clients.php', 'MetaProtocol.php', 'SingBoxProtocol.php', 'Snell.php',

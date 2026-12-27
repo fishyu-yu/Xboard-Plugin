@@ -1,9 +1,9 @@
 {
   "name": "Snell 节点管理",
   "code": "snell_manager",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "feature",
-  "description": "在原生「节点管理」新增、编辑 Snell v6 节点。未适配的后台使用备用入口。配合 SnellVless 2.0.0+ 下发订阅。",
+  "description": "在原生「节点管理」新增、编辑 Snell v6 节点，可选 Surge ShadowTLS v3。未适配的后台使用备用入口。配合 SnellVless 2.1.0+ 下发订阅。",
   "author": "Xboard Plugin",
   "config": {},
   "admin_menus": [
@@ -30,6 +30,7 @@
           { "value": "hidden", "label": "测试中", "variant": "secondary" },
           { "value": "public", "label": "已显示", "variant": "default" }
         ] },
+        { "key": "shadow_tls_enabled", "title": "ShadowTLS", "type": "boolean" },
         { "key": "server_port", "title": "监听端口", "type": "number" },
         { "key": "group_ids", "title": "权限组 ID", "type": "string" },
         { "key": "rate", "title": "基础倍率", "type": "number", "sortable": true },
@@ -45,7 +46,7 @@
         "rate": { "type": "string", "label": "基础流量倍率", "required": true, "value": "1.00", "description": "最多两位小数，0 表示不计费。" },
         "schedule": { "type": "text", "label": "分时倍率（可选）", "value": "", "description": "每行格式 00:00-07:59=0.5，按面板时间，包含起止分钟；不可跨天、重叠。" },
         "enabled": { "type": "boolean", "label": "启用用户同步", "value": false, "description": "停用后隐藏节点，并在下次成功轮询时清空授权。" },
-        "show": { "type": "boolean", "label": "在订阅中显示", "value": false, "description": "仅隐藏不会撤销已有凭据。下发需要 SnellVless 2.0.0+。" }
+        "show": { "type": "boolean", "label": "在订阅中显示", "value": false, "description": "仅隐藏不会撤销已有凭据。下发需要 SnellVless 2.1.0+。" }
       },
       "actions": { "create": true, "edit": true, "delete": true }
     },

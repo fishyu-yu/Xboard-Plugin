@@ -1,9 +1,9 @@
 {
   "name": "SnellVless · 多客户端订阅",
   "code": "surge_vless",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "feature",
-  "description": "为 Whale / Mihomo、Surge、sing-box、Stash 等下发 Snell v6，保留 VLESS。原 SurgeVless 可直接升级；Snell 需搭配 SnellManager 1.1.0+。",
+  "description": "为 Whale / Mihomo、Surge、sing-box、Stash 等下发 Snell v6，保留 VLESS。原 SurgeVless 可直接升级；Snell 需搭配 SnellManager 1.2.0+。",
   "author": "Xboard Plugin",
   "config": {}
 }

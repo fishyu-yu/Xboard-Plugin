@@ -12,8 +12,8 @@
 | --- | --- | --- | --- |
 | [订阅展示页](SubscriptionPage/README.md) | 查看流量和到期时间、扫码或一键导入客户端，支持 Whale 外观与浏览器限制。 | [SubscriptionPage-1.2.0.zip][page] | [SHA-256][page-sha] |
 | [订阅拦截与引导](SubscriptionGuard/README.md) | 套餐到期或流量用尽时，引导浏览器前往处理页，向兼容客户端返回无效提示节点。 | [SubscriptionGuard-1.0.0.zip][guard] | [SHA-256][guard-sha] |
-| [Snell 节点管理](SnellManager/README.md) | 在 Xboard 原生节点管理中添加、编辑和启停真实 Snell v6 节点，备用入口保留。 | `SnellManager-1.1.0.zip` | 本地生成 |
-| [SnellVless 多客户端订阅](SnellVless/README.md) | 原 SurgeVless 的升级版，优先下发 Snell v6，同时保留 VLESS 等协议和旧 code 升级路径。 | `SnellVless-2.0.0.zip` | 本地生成 |
+| [Snell 节点管理](SnellManager/README.md) | 在 Xboard 原生节点管理中添加、编辑和启停 Snell v6 节点，可选 Surge ShadowTLS v3。 | `SnellManager-1.2.0.zip` | 本地生成 |
+| [SnellVless 多客户端订阅](SnellVless/README.md) | 原 SurgeVless 的升级版，优先下发 Snell v6，同时保留 VLESS 等协议和旧 code 升级路径。 | `SnellVless-2.1.0.zip` | 本地生成 |
 | [Whale 在线设备](WhaleDevices/README.md) | 按近 300 秒内节点上报的 IP 去重统计在线数，按需返回当前登录会话 ID。 | [WhaleDevices-1.0.0.zip][online] | [SHA-256][online-sha] |
 | [Whale 登录设备](WhaleLoginDevices/README.md) | 查看有效登录会话及 App / Web 来源，支持撤销当前会话。默认不记录登录 IP。 | [WhaleLoginDevices-1.0.0.zip][login] | [SHA-256][login-sha] |
 | [Telegram 每日签到](TelegramCheckin/README.md) | 在官方 Bot 中用 `/account` 查询账户，用 `/checkin` 每日领取流量。 | [TelegramCheckin-1.0.1.zip][telegram] | [SHA-256][telegram-sha] |
@@ -34,7 +34,7 @@
 先核对目标插件文档中的 Xboard 版本、钩子和依赖。使用旧版或定制面板时，请先在测试站验证。
 
 - **订阅与客户端**：订阅展示页需要 PHP 8.2+ 和 Xboard 自带的 BaconQrCode 2.x。Surge 客户端最低为 iOS 6.0.0 或 Mac 6.12.0，部分 TLS 参数要求更高版本。
-- **Snell**：先安装 SnellManager 1.1.0 和 SnellVless 2.0.0。Snell 节点直接在原生「节点管理」中创建；节点机单独部署 xboard-snell v2.0.3，使用 V2 HTTPS 轮询。升级管理插件会暂停节点，需核对权限组并恢复同步与显示。
+- **Snell**：先安装 SnellManager 1.2.0 和 SnellVless 2.1.0。Snell 节点直接在原生「节点管理」中创建；节点机单独部署 xboard-snell v2.0.3，使用 V2 HTTPS 轮询。升级管理插件会暂停节点，需核对权限组并恢复同步与显示。
 - **设备**：两个 Whale 插件均面向 Sanctum。在线统计需要节点上报；登录设备插件不要与旧版登录设备源码补丁同时使用。
 - **通知**：签到需要持续启用官方 Telegram 插件，并确认 Bot 绑定和 Webhook 可用。账单邮件需要用户可访问的 HTTPS `app_url`、SMTP、定时调度和 `send_email` 队列。
 
@@ -119,13 +119,13 @@ composer test:whale-login-devices -- /path/to/xboard /path/to/xboard/vendor/auto
 
 ### Snell 集成测试
 
-准备未修改的 [Xboard d826a3b](https://github.com/cedar2025/Xboard/tree/d826a3b32f73bde24acce2a3ab033c6538ce121d)、该版本自己的 `vendor/autoload.php`，以及同一目录中的 `SnellManager-1.1.0.zip`、`SnellVless-2.0.0.zip` 和 `SubscriptionPage-1.2.0.zip`。测试使用内存 SQLite、虚构用户和模拟 V2 请求，不连接真实面板、节点或 Surge 账号。
+准备未修改的 [Xboard d826a3b](https://github.com/cedar2025/Xboard/tree/d826a3b32f73bde24acce2a3ab033c6538ce121d)、该版本自己的 `vendor/autoload.php`，以及同一目录中的 `SnellManager-1.2.0.zip`、`SnellVless-2.1.0.zip` 和 `SubscriptionPage-1.2.0.zip`。测试使用内存 SQLite、虚构用户和模拟 V2 请求，不连接真实面板、节点或 Surge 账号。
 
 ```bash
 php tools/package.php SnellManager
 php tools/package.php SnellVless
 php tools/package.php SubscriptionPage
-php tests/snell_integration.php /path/to/xboard /path/to/xboard/vendor/autoload.php dist/SnellManager-1.1.0.zip
+php tests/snell_integration.php /path/to/xboard /path/to/xboard/vendor/autoload.php dist/SnellManager-1.2.0.zip
 ```
 
 测试覆盖原生管理、同步、计费、授权和多客户端订阅。可设置 `SNELL_ADMIN_JS` 为原版 `index-CEIYH7i8.js` 路径验证管理端适配；设置 `SNELL_TEST_OUTPUT` 为新建空目录导出虚构的 Whale YAML，供离线核心校验。真实节点连接和客户端登录另行验收。
@@ -133,7 +133,7 @@ php tests/snell_integration.php /path/to/xboard /path/to/xboard/vendor/autoload.
 把上个合集的 `SnellManager-1.0.0.zip` 和 `SurgeVless-1.2.0.zip` 放在单独目录，运行升级测试：
 
 ```bash
-SNELL_PREVIOUS_DIST=/path/to/previous php tests/snell_upgrade.php /path/to/xboard /path/to/xboard/vendor/autoload.php dist/SnellManager-1.1.0.zip
+SNELL_PREVIOUS_DIST=/path/to/previous php tests/snell_upgrade.php /path/to/xboard /path/to/xboard/vendor/autoload.php dist/SnellManager-1.2.0.zip
 ```
 
 ### 浏览器演示与回归

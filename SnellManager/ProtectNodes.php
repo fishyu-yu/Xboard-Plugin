@@ -35,6 +35,7 @@ final class ProtectNodes
         $batch = in_array($action, ['batchUpdate', 'batchDelete'], true);
         $creating = $action === 'save' && !$request->filled('id');
         $snell = $action === 'save' && $request->input('type') === 'snell';
+        $encrypted = $snell ? ShadowTls::takePassword($request) : null;
         if ($creating && !$snell) return $next($request);
         if (!$creating) {
             $request->validate($batch ? ['ids' => 'required|array', 'ids.*' => 'integer|min:1'] : ['id' => 'required|integer|min:1']);
@@ -42,13 +43,13 @@ final class ProtectNodes
         $ids = $creating ? [] : ($batch ? $request->input('ids') : [$request->integer('id')]);
         if (!$snell && !Nodes::managed()->whereIn('id', $ids)->exists()) return $next($request);
 
-        return DB::transaction(function () use ($request, $action, $ids, $snell, $batch, $next): Response {
+        return DB::transaction(function () use ($request, $action, $ids, $snell, $encrypted, $batch, $next): Response {
             Nodes::authorize(true);
             $nodes = Nodes::managed()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
             if ($action === 'save') {
                 if (!$snell || ($ids && $nodes->isEmpty())) return $this->conflict('不允许在 Snell 与其他协议间直接转换。');
                 $node = $nodes->first() ?? new Server();
-                $data = NodeInput::native($request, $node);
+                $data = NodeInput::native($request, $node, $encrypted);
                 Nodes::checkGroups($data['group_ids']);
                 Nodes::store($node, $data);
                 return $this->success();
@@ -57,7 +58,8 @@ final class ProtectNodes
             if ($action === 'copy') {
                 $source = $nodes->first();
                 $copy = $source->replicate(['code', 'u', 'd', 'id', 'created_at', 'updated_at']);
-                Nodes::store($copy, ['show' => false, 'enabled' => false, 'group_ids' => Nodes::groups($source)]);
+                Nodes::store($copy, ['show' => false, 'enabled' => false, 'group_ids' => Nodes::groups($source),
+                    'shadow_tls' => ShadowTls::copy($source)]);
                 return $this->success();
             }
             $deleting = in_array($action, ['drop', 'batchDelete'], true);
@@ -103,16 +105,19 @@ final class ProtectNodes
         if (!$response instanceof JsonResponse || !$response->isSuccessful()) return $response;
         $payload = $response->getData();
         if (!isset($payload->data) || !is_array($payload->data)) return $response;
-        $paused = [];
+        $ids = [];
         foreach ($payload->data as $row) {
-            if ($row->type === 'snell' && !$row->enabled) $paused[] = $row->id;
+            if ($row->type === 'snell') $ids[] = $row->id;
         }
-        if (!$paused) return $response;
-        $nodes = Nodes::managed()->whereIn('id', $paused)->get()->keyBy('id');
-        $groups = \App\Models\ServerGroup::whereIn('id', $nodes->flatMap([Nodes::class, 'groups'])->unique()->all())
+        if (!$ids) return $response;
+        $nodes = Nodes::managed()->whereIn('id', $ids)->get(['id', 'enabled', 'protocol_settings'])->keyBy('id');
+        $paused = $nodes->where('enabled', false);
+        $groups = \App\Models\ServerGroup::whereIn('id', $paused->flatMap([Nodes::class, 'groups'])->unique()->all())
             ->get(['id', 'name'])->keyBy('id');
         foreach ($payload->data as $row) {
             if ($node = $nodes->get($row->id)) {
+                $row->protocol_settings = ['shadow_tls_enabled' => !empty(ShadowTls::stored($node)['shadow_tls_enabled'])];
+                if ($node->enabled) continue;
                 $row->group_ids = Nodes::groups($node);
                 $row->groups = $groups->only($row->group_ids)->values()->all();
             }
