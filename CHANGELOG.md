@@ -3,12 +3,12 @@
 版本以每个插件的 `config.json` 为准，分别采用 SemVer 和 `<插件目录>/v<版本>` 标签。
 本记录不把本地模拟测试等同于生产验收，也不追溯撤销旧版本已合法授予的许可。
 
-## 未发布 — SnellManager 1.2.0、SnellVless 2.1.0
+## 2026-12-27（合集 2026.12.27.1）— SnellManager 1.2.0、SnellVless 2.1.0
 
 - Snell 原生表单新增可选 ShadowTLS v3。节点共享密码使用 APP_KEY 加密保存，编辑留空保留、复制自动换密；列表只显示开关。无数据库迁移。
 - Surge 为受保护的 Snell v6 节点追加 ShadowTLS 参数；配置不完整、旧导出器及其他格式跳过该节点。未启用节点沿用原输出。上线前按 SnellManager 文档部署节点机并完成双用户真机验收。
 
-## 未发布 — SnellManager 1.1.0、SnellVless 2.0.0
+### 同批交付的原生管理与多客户端支持
 
 - 在已核对的 Xboard 原生后台中支持选择、创建、编辑、复制、筛选及批量管理 Snell。未知后台构建保持原样并提供备用管理入口。无需修改宿主源码或迁移数据库。
 - SurgeVless 更名为 SnellVless，保留内部标识 `surge_vless`，支持原地升级。新增 Whale / Mihomo、sing-box、Stash、Surfboard 和客户端专用 Snell v6 输出；Shadowrocket 链接为实验性适配。
