@@ -14,7 +14,7 @@ $codes = [
     'SubscriptionGuard' => 'subscription_guard',
     'WhaleDevices' => 'whale_devices',
     'WhaleLoginDevices' => 'whale_login_devices',
-    'SurgeVless' => 'surge_vless',
+    'SnellVless' => 'surge_vless',
     'SnellManager' => 'snell_manager',
 ];
 if (!isset($codes[$plugin]) || $argc > 3 || (isset($argv[2]) && !$checkOnly)) {
@@ -70,8 +70,15 @@ $requiredFiles = match ($plugin) {
     'SubscriptionGuard' => ['config.json', 'Plugin.php', 'README.md', 'Support/BlockedSubscription.php'],
     'WhaleDevices' => ['config.json', 'Plugin.php', 'README.md', 'OnlineDevices.php'],
     'WhaleLoginDevices' => ['config.json', 'Plugin.php', 'README.md', 'RouteScope.php', 'SessionMiddleware.php', 'Sessions.php', 'database/migrations/2026_11_20_000002_create_whale_login_devices_table.php'],
-    'SnellManager' => ['config.json', 'Plugin.php', 'README.md', 'Controllers/AdminController.php', 'routes/api.php', 'NodeInput.php', 'Nodes.php', 'ProtectNodes.php', 'Subscription.php'],
-    'SurgeVless' => ['config.json', 'Plugin.php', 'README.md', 'SurgeProtocol.php', 'SurgeProxy.php', 'XrayOptions.php', 'THIRD_PARTY_NOTICES.md'],
+    'SnellManager' => [
+        'config.json', 'Plugin.php', 'README.md', 'Controllers/AdminController.php', 'routes/api.php',
+        'AdminBundle.php', 'routes/web.php', 'NodeInput.php', 'Nodes.php', 'ProtectNodes.php', 'ShadowTls.php', 'Subscription.php',
+    ],
+    'SnellVless' => [
+        'config.json', 'Plugin.php', 'README.md', 'Clients.php', 'MetaProtocol.php', 'SingBoxProtocol.php', 'Snell.php',
+        'Links.php', 'ProviderProtocol.php', 'RocketProtocol.php', 'StashProtocol.php', 'SurfboardProtocol.php',
+        'YamlGroups.php', 'SurgeProtocol.php', 'SurgeProxy.php', 'XrayOptions.php', 'THIRD_PARTY_NOTICES.md',
+    ],
     'RealNameVerify' => [
         'config.json', 'Plugin.php', 'README.md', 'Support/Verification.php', 'Support/DiditClient.php',
         'Support/DiditWebhook.php', 'Support/Runtime.php', 'Support/TelegramGate.php', 'Support/AttachClientGate.php',

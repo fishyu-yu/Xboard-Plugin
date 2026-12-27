@@ -47,6 +47,35 @@ final class NodeInput
         ];
     }
 
+    public static function native(Request $request, \App\Models\Server $node, ?string $encrypted): array
+    {
+        $raw = $request->validate([
+            'group_ids' => 'required|array|max:100', 'group_ids.*' => 'integer|min:1',
+            'tags' => 'nullable|array', 'tags.*' => ['string', 'max:128', 'not_regex:/[,，\x00-\x1f]/'],
+            'code' => ['nullable', 'string', 'regex:/\A[a-zA-Z0-9._-]{1,80}\z/'],
+            'rate_time_enable' => 'nullable|boolean', 'rate_time_ranges' => 'nullable|array|max:100',
+            'rate_time_ranges.*.start' => 'required|date_format:H:i', 'rate_time_ranges.*.end' => 'required|date_format:H:i',
+            'rate_time_ranges.*.rate' => 'required|numeric|min:0',
+            'transfer_enable' => 'nullable|integer|min:0', 'machine_id' => 'prohibited', 'parent_id' => 'nullable|in:0',
+            'protocol_settings' => 'nullable|array:version,mode,shadow_tls_enabled,shadow_tls_sni',
+            'protocol_settings.shadow_tls_enabled' => 'sometimes|boolean',
+            'protocol_settings.shadow_tls_sni' => 'nullable', 'protocol_settings.version' => 'sometimes|in:6',
+            'protocol_settings.mode' => 'sometimes|in:default', 'psk' => 'prohibited',
+        ]);
+        $ranges = empty($raw['rate_time_enable']) ? [] : ($raw['rate_time_ranges'] ?? []);
+        $form = Request::create('/', 'POST', [
+            'group_ids' => implode(',', $raw['group_ids']), 'tags' => implode(',', $raw['tags'] ?? []),
+            'schedule' => implode("\n", array_map(static fn ($r) => $r['start'] . '-' . $r['end'] . '=' . $r['rate'], $ranges)),
+            'show' => $request->input('show') ?? $node->show ?? false,
+            'enabled' => $request->input('enabled') ?? $node->enabled ?? false,
+        ] + $request->only(['host', 'name', 'port', 'server_port', 'rate']));
+        $data = self::parse($form);
+        $data['shadow_tls'] = ShadowTls::normalize($raw['protocol_settings'] ?? [], $node, $encrypted);
+        $data['transfer_enable'] = $raw['transfer_enable'] ?? $node->transfer_enable ?? 0;
+        if (!empty($raw['code'])) $data['code'] = 'snell-manager-' . $raw['code'];
+        return $data;
+    }
+
     private static function split(string $value): array
     {
         $items = array_map('trim', preg_split('/[,，]/u', $value));

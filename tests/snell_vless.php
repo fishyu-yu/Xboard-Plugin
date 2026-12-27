@@ -42,7 +42,7 @@ namespace {
 
     $autoload = require __DIR__ . '/../vendor/autoload.php';
     $autoload->addPsr4('App\\', TEST_XBOARD . '/app/');
-    $autoload->addPsr4('Plugin\\SurgeVless\\', __DIR__ . '/../SurgeVless/');
+    $autoload->addPsr4('Plugin\\SurgeVless\\', __DIR__ . '/../SnellVless/');
     $app = new Container();
     Container::setInstance($app);
     Facade::setFacadeApplication($app);
