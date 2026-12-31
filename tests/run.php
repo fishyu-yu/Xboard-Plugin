@@ -85,6 +85,9 @@ $now = 1800000000;
 $base = ['u' => 100, 'd' => 200, 'transfer_enable' => 1000, 'expired_at' => $now + 100, 'plan_id' => 1];
 $data = SubscriptionData::make($base, 'Plan', 0, 'Asia/Shanghai', $now);
 check($data['remaining'] === '700 B' && $data['usage_percent'] === 30.0 && $data['reset'] === '今日重置', 'Traffic, usage and today reset are computed correctly');
+$nearExhausted = SubscriptionData::make(['u' => 99968, 'd' => 0, 'transfer_enable' => 100000] + $base, 'Plan', null, 'Asia/Shanghai', $now);
+$exhausted = SubscriptionData::make(['u' => 800] + $base, 'Plan', null, 'Asia/Shanghai', $now);
+check($nearExhausted['usage_percent'] === 99.9 && $nearExhausted['status'] === 'active' && $exhausted['usage_percent'] === 100, 'Near-exhausted traffic never rounds to a misleading full meter');
 foreach ([['banned' => true, 'expected' => 'suspended'], ['expired_at' => 0, 'expected' => 'expired'], ['u' => 9999, 'expected' => 'exhausted'], ['plan_id' => null, 'transfer_enable' => 0, 'expected' => 'inactive'], ['expired_at' => null, 'expected' => 'active']] as $case) {
     $expected = $case['expected']; unset($case['expected']);
     $result = SubscriptionData::make(array_replace($base, $case), 'Plan', null, 'Asia/Shanghai', $now);
@@ -99,6 +102,15 @@ check(QrCode::dataUri(str_repeat('a', 5000)) === null, 'Oversized QR payload deg
 $response = subscriptionResponse(browserRequest(), new FixtureUser());
 check($response !== null && str_contains($response->getContent(), '星际漫游'), 'Official hook and interception snapshots render the Blade page');
 check(str_contains($response->getContent(), '<span>NEXUS</span>') && str_contains($response->getContent(), $fixtureLogo) && str_contains($response->getContent(), 'href="https://example.com"'), 'Name, logo and user-center link automatically inherit panel settings');
+$html = $response->getContent();
+check(str_contains($html, 'role="meter"') && str_contains($html, 'aria-valuenow="22.7"') && str_contains($html, 'stroke-dashoffset="77.3"'), 'Meter shows used rather than remaining traffic');
+check(str_contains($html, 'aria-valuetext="已用 22.7%，上传') && str_contains($html, 'class="traffic-breakdown">上传'), 'Meter exposes percentage and upload/download details to assistive technology');
+check(str_contains($html, 'class="masked-url" dir="ltr">https://sub.example.com/••••••••••••</span>'), 'Masked preview contains the origin only');
+$inactive = subscriptionResponse(browserRequest(), new FixtureUser(['plan_id' => null, 'transfer_enable' => 0], ''))->getContent();
+check(str_contains($inactive, '暂无订阅') && !str_contains($inactive, 'role="meter"') && !str_contains($inactive, '设备限制'), 'No fabricated quota or device details for inactive users');
+$longUrl = 'https://sub.example.com/s/' . str_repeat('a', 5000);
+$longPage = subscriptionResponse(browserRequest($longUrl), new FixtureUser())->getContent();
+check(str_contains($longPage, $longUrl . '?raw=1') && str_contains($longPage, '无法生成二维码') && !str_contains($longPage, 'id="show-qr"'), 'Unencodable URLs remain available without a broken QR button');
 check($response->headers->get('Content-Type') === 'text/html; charset=UTF-8', 'Page response has HTML content type');
 check(str_contains($response->headers->get('Cache-Control'), 'no-store'), 'Personal page is not cacheable');
 check($response->headers->get('Referrer-Policy') === 'no-referrer', 'Panel navigation cannot leak subscription URL via referrer');

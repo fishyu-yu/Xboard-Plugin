@@ -28,6 +28,11 @@ final class SubscriptionData
             default => ['active', '订阅正常', '一切就绪，随时连接。'],
         };
 
+        $usagePercent = match (true) {
+            $total === 0 => 0,
+            $used >= $total => 100,
+            default => min(99.9, round($used / $total * 100, 1)),
+        };
         $daysLeft = $expiry === null ? null : max(0, (int) ceil(($expiry - $now) / 86400));
         $date = static fn (int $timestamp): string => (new DateTimeImmutable('@' . $timestamp))
             ->setTimezone(new DateTimeZone($timezone))->format('Y-m-d');
@@ -39,10 +44,11 @@ final class SubscriptionData
             'message' => $message,
             'used' => self::traffic($used),
             'total' => self::traffic($total),
+            'has_quota' => $total > 0,
             'remaining' => self::traffic($remaining),
             'upload' => self::traffic($upload),
             'download' => self::traffic($download),
-            'usage_percent' => $total > 0 ? min(100, round($used / $total * 100, 1)) : 0,
+            'usage_percent' => $usagePercent,
             'expiry' => !$hasPlan && $total === 0 ? '—' : ($expiry === null ? '长期有效' : $date($expiry)),
             'expiry_hint' => !$hasPlan && $total === 0 ? '开通后显示有效期' : ($expiry === null ? '无需担心到期' : ($daysLeft > 0 ? '剩余 ' . $daysLeft . ' 天' : '请及时续费')),
             'reset' => $resetDays === null ? '不自动重置' : ($resetDays <= 0 ? '今日重置' : $resetDays . ' 天后重置'),
