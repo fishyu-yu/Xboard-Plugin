@@ -1,6 +1,10 @@
+# open-claude-ui
+
+The Blade views and embedded CSS/JavaScript adapt selected tokens and interaction patterns from [Caho1/open-claude-ui, revision c89e1b3](https://github.com/Caho1/open-claude-ui/tree/c89e1b38cfe49412964b567f762ced95b82ab3a7/code-examples): `cds-theme.css`, `ClaudeDesktopHeader`, `CdsButton`, `StatusIndicators`, `ModelSwitcherWithTokenGauge`, `ChatComposer`, `SegmentedControl`, `ConfirmationDialog`, `CdsMotionEngine`, `ClaudeMotionPresets` and `ReasoningAmbientGlow`. Adaptations include a traffic meter, a read-only address toolbar, native button groups, a native QR dialog, staggered reveals, a status pulse and an SVG route sweep. No upstream React runtime, proprietary fonts or Claude marks are bundled. Copyright (c) 2026 Caho1. See [MIT license](third-party-licenses/OpenClaudeUI-LICENSE.txt).
+
 # Whale-Theme
 
-The fallback mark embedded in `resources/views/page.blade.php` uses the Whale-Theme logo from [whale-logo.svg](https://github.com/fishyu-yu/Whale-Theme/blob/9443a0a8318df92fdf626e28ab98d091db5de48d/ez-theme-r/src/assets/images/whale-logo.svg) with currentColor and presentation attributes. The page follows Whale-Theme portal styling. Copyright (c) 2026 Whale Network Theme contributors. See [MIT license](third-party-licenses/WhaleTheme-LICENSE.txt).
+The fallback mark embedded in `resources/views/page.blade.php` uses the Whale-Theme logo from [whale-logo.svg](https://github.com/fishyu-yu/Whale-Theme/blob/9443a0a8318df92fdf626e28ab98d091db5de48d/ez-theme-r/src/assets/images/whale-logo.svg) with currentColor and presentation attributes. Copyright (c) 2026 Whale Network Theme contributors. See [MIT license](third-party-licenses/WhaleTheme-LICENSE.txt).
 
 # Third-party application marks
 

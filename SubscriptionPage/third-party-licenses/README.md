@@ -2,6 +2,11 @@
 
 这些文件是第三方声明，不受项目原创代码的专有许可证重新授权。仅借此记录相关仓库许可，不声称仓库许可必然涵盖全部图标、商标或特定商业用途；有效的独立授权及原条款分别适用。发布方已确认持有本次保留图标所需的独立授权，其私有授权凭据不随仓库或安装包公开，也不自动延伸为下载者的任意再分发权。
 
+## 页面组件与标志
+
+- [OpenClaudeUI-LICENSE.txt](OpenClaudeUI-LICENSE.txt)：[Caho1/open-claude-ui](https://github.com/Caho1/open-claude-ui/blob/c89e1b38cfe49412964b567f762ced95b82ab3a7/LICENSE) 的 MIT 许可；适配的组件和范围见[第三方声明](../THIRD_PARTY_NOTICES.md)。
+- [WhaleTheme-LICENSE.txt](WhaleTheme-LICENSE.txt)：默认站点标志的 MIT 许可。
+
 ## 原始许可文件
 
 | 随包文件 | 适用来源记录 | 上游固定许可文件 |
