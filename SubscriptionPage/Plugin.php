@@ -71,7 +71,6 @@ final class Plugin extends AbstractPlugin
                 $view += [
                     'subscription' => $data,
                     'link' => $link,
-                    'origin' => $origin,
                     'imports' => ClientImports::make($links, $brand),
                     'packages' => ClientImports::ANDROID_PACKAGES,
                     'download' => $android && $showDownload

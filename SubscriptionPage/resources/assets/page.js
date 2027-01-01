@@ -3,9 +3,7 @@
 
     const root = document.documentElement;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const byId = id => document.getElementById(id);
     let appearance = readAppearance();
-    let toastTimer;
 
     function readAppearance() {
         let saved;
@@ -17,152 +15,49 @@
         const theme = appearance === 'system' ? (media.matches ? 'dark' : 'light') : appearance;
         root.dataset.appearance = appearance;
         root.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0b0b0b' : '#f9f9f7';
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#0a0a0a' : '#f5f5f5';
         document.querySelectorAll('[data-mode]').forEach(button => {
-            button.setAttribute('aria-pressed', String(button.dataset.mode === appearance));
+            const current = button.dataset.mode === appearance;
+            button.setAttribute('aria-pressed', String(current));
+            if (current) document.getElementById('theme-toggle').setAttribute('aria-label', '外观：' + button.textContent);
         });
         document.querySelectorAll('picture source').forEach(source => {
             source.media = theme === 'dark' ? 'all' : 'not all';
         });
     }
+    applyAppearance();
+    if (media.addEventListener) media.addEventListener('change', applyAppearance);
+    else media.addListener(applyAppearance);
+    window.addEventListener('storage', event => {
+        if (event.key === 'whale-appearance' || event.key === null) {
+            appearance = readAppearance();
+            applyAppearance();
+        }
+    });
 
-    function initHeader() {
-        applyAppearance();
-        if (media.addEventListener) media.addEventListener('change', applyAppearance);
-        else media.addListener(applyAppearance);
-        window.addEventListener('storage', event => {
-            if (event.key === 'whale-appearance' || event.key === null) {
-                appearance = readAppearance();
-                applyAppearance();
-            }
-        });
+    function initAppearance() {
         const control = document.querySelector('.appearance');
+        const toggle = document.getElementById('theme-toggle');
+        const options = document.getElementById('appearance-options');
         control.hidden = false;
-        control.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => {
+        applyAppearance();
+        function show(open) {
+            options.hidden = !open;
+            toggle.setAttribute('aria-expanded', String(open));
+        }
+        toggle.addEventListener('click', () => show(options.hidden));
+        control.addEventListener('keydown', event => {
+            if (event.key === 'Escape') { show(false); toggle.focus(); }
+        });
+        document.addEventListener('click', event => { if (!control.contains(event.target)) show(false); });
+        control.addEventListener('focusout', event => { if (event.relatedTarget && !control.contains(event.relatedTarget)) show(false); });
+        options.querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
             appearance = button.dataset.mode;
             try { localStorage.setItem('whale-appearance', appearance); } catch (_) {}
             applyAppearance();
+            show(false);
+            toggle.focus();
         }));
-        const logo = document.querySelector('.brand-logo');
-        if (logo) {
-            const update = () => logo.parentElement.classList.toggle('has-custom-logo', logo.complete && logo.naturalWidth > 0);
-            logo.addEventListener('load', update);
-            logo.addEventListener('error', update);
-            update();
-        }
-    }
-
-    function notify(message) {
-        const toast = document.querySelector('.toast');
-        clearTimeout(toastTimer);
-        toast.textContent = message;
-        toast.classList.add('visible');
-        toastTimer = setTimeout(() => toast.classList.remove('visible'), 3400);
-    }
-
-    function initCopy() {
-        const input = byId('subscription-url');
-        const reveal = byId('reveal-link');
-        const button = document.querySelector('[data-copy]');
-        const label = button.querySelector('.copy-label');
-        const original = label.textContent;
-        let resetTimer;
-
-        function setVisible(visible) {
-            input.closest('.address').classList.toggle('is-revealed', visible);
-            reveal.title = visible ? '隐藏订阅链接' : '显示订阅链接';
-            reveal.setAttribute('aria-label', reveal.title);
-        }
-        function selectLink() {
-            setVisible(true);
-            input.focus();
-            input.select();
-            input.setSelectionRange(0, input.value.length);
-        }
-        if (input) {
-            reveal.hidden = false;
-            reveal.addEventListener('click', () => {
-                if (input.closest('.address').classList.contains('is-revealed')) setVisible(false);
-                else selectLink();
-            });
-            input.addEventListener('click', () => input.select());
-            input.addEventListener('keydown', event => {
-                if (event.key === 'Escape') {
-                    setVisible(false);
-                    reveal.focus();
-                }
-            });
-        }
-
-        function reset() {
-            button.classList.remove('is-copied');
-            label.textContent = original;
-        }
-        button.hidden = false;
-        button.addEventListener('click', async () => {
-            clearTimeout(resetTimer);
-            reset();
-            const value = input ? input.value : window.location.href;
-            let copied = false;
-            try {
-                if (window.isSecureContext && navigator.clipboard?.writeText) {
-                    await navigator.clipboard.writeText(value);
-                    copied = true;
-                }
-            } catch (_) { /* Clipboard permission may be denied even on HTTPS. */ }
-            if (!copied && input) {
-                const wasVisible = input.closest('.address').classList.contains('is-revealed');
-                selectLink();
-                try { copied = document.execCommand('copy'); } catch (_) {}
-                if (copied) {
-                    setVisible(wasVisible);
-                    button.focus();
-                } else {
-                    selectLink();
-                }
-            }
-            if (copied) {
-                button.classList.add('is-copied');
-                label.textContent = '已复制';
-                resetTimer = setTimeout(reset, 1800);
-                notify(input ? '订阅链接已复制' : '本页地址已复制');
-            } else {
-                notify(input ? '请长按或按 Ctrl/Cmd + C 复制已选中的链接。' : '请从浏览器菜单选择「复制链接」或「在浏览器中打开」。');
-            }
-        });
-    }
-
-    function initQr() {
-        const dialog = byId('qr-dialog');
-        if (!dialog) return;
-        const figure = document.querySelector('.qr-code');
-        if (typeof dialog.showModal !== 'function') {
-            figure.classList.add('inline');
-            return;
-        }
-        const button = byId('show-qr');
-        dialog.append(figure);
-        button.hidden = false;
-        button.addEventListener('click', () => dialog.showModal());
-        byId('close-qr').addEventListener('click', () => dialog.close());
-        dialog.addEventListener('close', () => button.focus());
-        dialog.addEventListener('click', event => {
-            if (event.target !== dialog) return;
-            const rect = dialog.getBoundingClientRect();
-            if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
-        });
-    }
-
-    function detectPlatform() {
-        const agent = navigator.userAgent || '';
-        const platform = navigator.userAgentData?.platform || navigator.platform || '';
-        if (/android/i.test(agent) || /android/i.test(platform)) return 'android';
-        if (/iphone|ipad|ipod/i.test(agent)
-            || ((/mac/i.test(platform) || /macintosh/i.test(agent)) && navigator.maxTouchPoints > 1)) return 'ios';
-        if (/windows/i.test(agent) || /win/i.test(platform)) return 'windows';
-        if (/macintosh|mac os x/i.test(agent) || /mac/i.test(platform)) return 'macos';
-        if (/linux/i.test(agent) || /linux/i.test(platform)) return 'linux';
-        return 'unknown';
     }
 
     async function detectAndroidClients(controls, buttons) {
@@ -175,56 +70,133 @@
             const installed = new Set(apps.filter(app => app.platform === 'play').map(app => app.id));
             const packages = JSON.parse(controls.dataset.packages);
             const whale = installed.has(packages.whale);
-            const matches = buttons.filter(button => button.hasAttribute('href') && packages[button.dataset.client]
+            const matches = buttons.filter(button => !button.hidden && button.hasAttribute('href')
                 && installed.has(packages[button.dataset.client]));
             if (!whale && !matches.length) return;
             if (download) download.hidden = true;
+            const group = controls.querySelector('.client-buttons');
             for (const button of matches) button.dataset.installed = 'true';
-            byId('client-list').prepend(...matches);
-            byId('import-hint').textContent = whale
+            group.prepend(...matches);
+            document.getElementById('import-hint').textContent = whale
                 ? '已检测到 Whale Network，请打开应用登录，节点会自动同步。'
                 : '已安装的客户端排在前面，点击即可请求导入。';
-        } catch (_) { /* Keep manual choices when associations are unavailable. */ }
+        } catch (_) { /* Missing associations or denied access leave all compatible choices intact. */ }
     }
 
-    function initClients(controls) {
-        const platform = detectPlatform();
-        const names = { android: 'Android', ios: 'iOS / iPadOS', windows: 'Windows', macos: 'macOS', linux: 'Linux' };
-        const device = byId('device-label');
-        const all = byId('all-clients');
-        const buttons = Array.from(controls.querySelectorAll('[data-client]'));
-        function filter(showAll) {
-            for (const button of buttons) {
-                button.hidden = !showAll && !button.dataset.platforms.split(' ').includes(platform);
-            }
-            device.setAttribute('aria-pressed', String(!showAll));
-            all.setAttribute('aria-pressed', String(showAll));
-            byId('client-list').dataset.count = String(buttons.filter(button => !button.hidden).length);
-            controls.querySelector('.platforms').dataset.selected = showAll ? 'all' : 'device';
-        }
-        if (names[platform]) {
-            device.textContent = names[platform];
-            controls.querySelector('.platforms').hidden = false;
-            device.addEventListener('click', () => filter(false));
-            all.addEventListener('click', () => filter(true));
-            filter(false);
-        }
-        for (const button of buttons) {
-            button.addEventListener('click', () => {
-                notify(button.dataset.unavailable || '正在请求打开 ' + button.dataset.label + '，未打开可复制链接手动导入。');
-            });
-        }
-        if (platform === 'android') detectAndroidClients(controls, buttons);
-    }
-
-    // Set the theme and mask before the parser reaches any subscription credentials.
-    applyAppearance();
-    root.classList.add('js');
     document.addEventListener('DOMContentLoaded', () => {
-        initHeader();
-        initCopy();
-        initQr();
-        const controls = byId('import-controls');
-        if (controls) initClients(controls);
+        initAppearance();
+        const logo = document.querySelector('.brand-logo');
+        if (logo) {
+            const updateLogo = () => logo.parentElement.classList.toggle('has-custom-logo', logo.complete && logo.naturalWidth > 0);
+            logo.addEventListener('load', updateLogo);
+            logo.addEventListener('error', () => logo.parentElement.classList.remove('has-custom-logo'));
+            updateLogo();
+        }
+
+        const input = document.getElementById('subscription-url');
+        const toast = document.querySelector('.toast');
+        let toastTimer;
+        let toastHideTimer;
+
+        function hideMessage() {
+            if (toast.hidden) return;
+            toast.classList.add('is-out');
+            toastHideTimer = setTimeout(() => {
+                toast.hidden = true;
+                toast.classList.remove('is-out');
+            }, 200);
+        }
+
+        function showMessage(message) {
+            clearTimeout(toastTimer);
+            clearTimeout(toastHideTimer);
+            toast.classList.remove('is-out');
+            toast.textContent = message;
+            toast.hidden = false;
+            toastTimer = setTimeout(hideMessage, 3400);
+        }
+
+        function markCopied(button) {
+            const label = button.querySelector('.copy-label');
+            const original = input ? '复制链接' : '复制本页地址';
+            button.classList.add('is-copied');
+            if (label) label.textContent = '已复制';
+            clearTimeout(button.copyTimer);
+            button.copyTimer = setTimeout(() => {
+                button.classList.remove('is-copied');
+                if (label) label.textContent = original;
+            }, 1800);
+        }
+
+        function detectPlatform() {
+            const agent = navigator.userAgent || '';
+            const platform = navigator.userAgentData?.platform || navigator.platform || '';
+            if (/android/i.test(agent) || /android/i.test(platform)) return 'android';
+            if (/iphone|ipad|ipod/i.test(agent)
+                || ((/mac/i.test(platform) || /macintosh/i.test(agent)) && navigator.maxTouchPoints > 1)) return 'ios';
+            if (/windows/i.test(agent) || /win/i.test(platform)) return 'windows';
+            if (/macintosh|mac os x/i.test(agent) || /mac/i.test(platform)) return 'macos';
+            if (/linux/i.test(agent) || /linux/i.test(platform)) return 'linux';
+            return 'unknown';
+        }
+
+        const controls = document.getElementById('import-controls');
+        if (controls) {
+            const platform = detectPlatform();
+            const names = { android: 'Android', ios: 'iOS / iPadOS', windows: 'Windows', macos: 'macOS', linux: 'Linux' };
+            document.getElementById('device-label').textContent = names[platform] || '';
+            const buttons = Array.from(controls.querySelectorAll('[data-client]'));
+            for (const button of buttons) {
+                button.hidden = platform !== 'unknown' && !button.dataset.platforms.split(' ').includes(platform);
+                button.addEventListener('click', event => {
+                    if (!button.hasAttribute('href')) {
+                        event.preventDefault();
+                        showMessage(button.dataset.unavailable);
+                        return;
+                    }
+                    showMessage('正在请求打开 ' + button.dataset.label + '，未打开可复制链接手动导入。');
+                });
+            }
+            controls.querySelector('.client-buttons').dataset.count = String(buttons.filter(button => !button.hidden).length);
+            if (platform === 'android') detectAndroidClients(controls, buttons);
+        }
+
+        input?.addEventListener('click', () => { input.select(); });
+
+        document.querySelectorAll('[data-copy]').forEach((button) => {
+            button.hidden = false;
+            button.addEventListener('click', async () => {
+                const value = input ? input.value : window.location.href;
+                const previousFocus = document.activeElement;
+                let copied = false;
+                try {
+                    if (window.isSecureContext && navigator.clipboard?.writeText) {
+                        await navigator.clipboard.writeText(value);
+                        copied = true;
+                    }
+                } catch (_) {
+                    // Some embedded browsers deny clipboard permissions; try local selection.
+                }
+                if (!copied && !input) {
+                    showMessage('请从浏览器菜单选择「复制链接」或「在浏览器中打开」。');
+                    return;
+                }
+                if (!copied) {
+                    input.focus();
+                    input.select();
+                    input.setSelectionRange(0, value.length);
+                    try { copied = document.execCommand('copy'); } catch (_) { /* manual copy remains available */ }
+                }
+                if (copied) {
+                    if (previousFocus instanceof HTMLElement) previousFocus.focus();
+                    markCopied(button);
+                    showMessage(input ? '订阅链接已复制' : '本页地址已复制');
+                } else {
+                    input.focus();
+                    input.select();
+                    showMessage('请长按或按 Ctrl/Cmd + C 复制已选中的链接。');
+                }
+            });
+        });
     }, { once: true });
 })();

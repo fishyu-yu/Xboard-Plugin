@@ -19,8 +19,6 @@ async function checkDeviceImports(browser, base) {
           userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', navigatorPlatform: 'Win32', userAgentDataPlatform: 'Windows', maxTouchPoints: 0 },
         { name: 'macOS', platform: 'macos', clients: ['clash-verge', 'surge', 'hiddify', 'stash'],
           userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15', navigatorPlatform: 'MacIntel', userAgentDataPlatform: 'macOS', maxTouchPoints: 0 },
-        { name: 'Linux', platform: 'linux', clients: ['clash-verge', 'hiddify'],
-          userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0.0.0', navigatorPlatform: 'Linux x86_64', userAgentDataPlatform: 'Linux', maxTouchPoints: 0 },
         { name: 'Unknown', platform: 'unknown', clients: ['flclash', 'sing-box', 'clash-party', 'clash-verge', 'surge', 'hiddify', 'v2rayng', 'stash', 'quantumult-x'],
           userAgent: 'ExampleBrowser/1.0', navigatorPlatform: 'Unknown', maxTouchPoints: 0 },
     ];
@@ -49,24 +47,7 @@ async function checkDeviceImports(browser, base) {
                 assert.equal(await page.locator('.whale-download, link[rel=manifest]').count(), 0);
             }
             assert.equal(await page.locator('select').count(), 0, 'Client imports never require a dropdown');
-            const visibleClients = () => page.locator('[data-client]:visible').evaluateAll(buttons => buttons.map(button => button.dataset.client));
-            assert.deepEqual(await visibleClients(), device.clients, device.name + ' displays compatible app buttons');
-            if (device.platform === 'unknown') {
-                assert.equal(await page.locator('.platforms').isVisible(), false);
-            } else {
-                const deviceButton = page.locator('#device-label');
-                const allButton = page.locator('#all-clients');
-                const deviceLabel = await deviceButton.textContent();
-                assert.equal(await deviceButton.getAttribute('aria-pressed'), 'true');
-                await allButton.click();
-                assert.equal(await allButton.getAttribute('aria-pressed'), 'true');
-                assert.equal(await deviceButton.textContent(), deviceLabel);
-                assert.equal((await visibleClients()).length, 9);
-                assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-                await deviceButton.click();
-                assert.deepEqual(await visibleClients(), device.clients);
-                assert.equal(page.url(), base + subscription);
-            }
+            assert.deepEqual(await page.locator('[data-client]:visible').evaluateAll(buttons => buttons.map(button => button.dataset.client)), device.clients, device.name + ' displays compatible app buttons');
             assert.equal(await page.locator('[data-client]:visible img.client-icon').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0)), true, device.name + ' image icons load from embedded assets');
             for (const mask of await page.locator('[data-client]:visible svg.client-icon-mask').all()) {
                 const pixels = await sharp(await mask.screenshot({ animations: 'disabled' })).stats();
@@ -157,37 +138,26 @@ async function checkDeviceImports(browser, base) {
         });
         await page.goto(base + '/s/demo-token', { waitUntil: 'networkidle' });
         await page.getByRole('heading', { name: '我的订阅' }).waitFor();
-        const address = page.locator('#subscription-url');
-        const eye = page.locator('#reveal-link');
-        const qrButton = page.locator('#show-qr');
-        assert.equal(await page.locator('.qr-code img').isVisible(), false);
-        assert.equal(await address.isVisible(), false);
-        assert.equal(await page.locator('.masked-url').textContent(), base + '/••••••••••••');
+        assert.equal(await page.locator('.qr-code img:visible').count(), 1);
         assert.equal(await page.locator('.brand-logo').evaluate(image => image.complete && image.naturalWidth > 0), true);
         assert.deepEqual(externalRequests, []);
-        assert.equal(await page.getByRole('meter').getAttribute('aria-valuenow'), '22.7');
-        assert.equal(await page.locator('.gauge .value').getAttribute('stroke-dashoffset'), '77.3');
         const layout = await page.evaluate(() => {
             const card = document.querySelector('.subscription-card');
-            const plan = document.querySelector('.plan').getBoundingClientRect();
-            const details = document.querySelector('.details').getBoundingClientRect();
+            const link = document.querySelector('.subscription-link');
+            const badge = getComputedStyle(document.querySelector('.status'));
             return {
                 background: getComputedStyle(document.body).backgroundColor,
                 card: getComputedStyle(card).backgroundColor,
-                sideBySide: plan.right <= details.left,
-                stacked: card.getBoundingClientRect().bottom < document.querySelector('.subscription-link').getBoundingClientRect().top,
+                radius: getComputedStyle(card).borderRadius,
+                badge: badge.color,
+                sideBySide: card.getBoundingClientRect().right < link.getBoundingClientRect().left,
             };
         });
-        assert.equal(layout.background, 'rgb(249, 249, 247)', 'CDS light canvas');
-        assert.equal(layout.card, 'rgb(255, 255, 255)', 'CDS light panel');
-        assert.ok(layout.sideBySide && layout.stacked, 'Desktop usage and details share a row above the address');
-        await eye.click();
-        assert.equal(await address.isVisible(), true);
-        assert.equal(await page.locator('.masked-url').isVisible(), false);
-        assert.equal(await address.evaluate(el => el.selectionEnd - el.selectionStart), (await address.inputValue()).length);
-        await page.keyboard.press('Escape');
-        assert.equal(await address.isVisible(), false);
-        assert.equal(await eye.evaluate(el => el === document.activeElement), true);
+        assert.equal(layout.background, 'rgb(245, 245, 245)', 'Whale light background');
+        assert.equal(layout.card, 'rgb(255, 255, 255)', 'Whale surface layer');
+        assert.equal(layout.radius, '18px', 'Whale card radius');
+        assert.equal(layout.badge, 'rgb(49, 99, 69)', 'Active subscription uses the success green');
+        assert.equal(layout.sideBySide, true, 'Desktop overview and QR are aligned side by side');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 
         // A configured image that cannot be decoded must leave a clean text brand.
@@ -197,9 +167,8 @@ async function checkDeviceImports(browser, base) {
         await page.reload({ waitUntil: 'networkidle' });
 
         {
-            const url = await address.inputValue();
-            await qrButton.click();
-            const image = page.getByRole('dialog', { name: '订阅二维码' }).locator('.qr-code img');
+            const url = await page.locator('#subscription-url').inputValue();
+            const image = page.locator('.qr-code img');
             await image.waitFor({ state: 'visible' });
             const dataUri = await image.getAttribute('src');
             const svg = Buffer.from(dataUri.split(',')[1], 'base64');
@@ -208,27 +177,7 @@ async function checkDeviceImports(browser, base) {
             assert.ok(decoded, 'QR must be readable');
             assert.equal(decoded.data, url, 'QR must match link exactly');
             assert.equal(new URL(url).searchParams.get('raw'), '1');
-            assert.equal(new URL(url).searchParams.has('flag'), false);
-            await page.screenshot({ path: path.join(__dirname, 'output/qr-dialog.png'), animations: 'disabled' });
-            await page.keyboard.press('Escape');
-            await image.waitFor({ state: 'hidden' });
-            assert.ok(await qrButton.evaluate(el => el === document.activeElement));
-            await qrButton.click();
-            await page.locator('#close-qr').click();
-            assert.equal(await image.isVisible(), false);
-            await qrButton.click();
-            await page.mouse.click(10, 10);
-            await image.waitFor({ state: 'hidden' });
         }
-        const horizontal = await browser.newPage({ viewport: { width: 640, height: 200 } });
-        await horizontal.goto(base + '/s/demo-token');
-        await horizontal.locator('#show-qr').click();
-        const landscapeQr = horizontal.locator('.qr-code img');
-        const rect = await landscapeQr.boundingBox();
-        assert.ok(rect.height >= 140 && rect.y >= 0 && rect.y + rect.height <= 200, 'Entire QR fits in a short horizontal viewport');
-        const raster = await sharp(await landscapeQr.screenshot({ animations: 'disabled' })).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-        assert.equal(jsQR(new Uint8ClampedArray(raster.data), raster.info.width, raster.info.height)?.data, await horizontal.locator('#subscription-url').inputValue());
-        await horizontal.close();
 
         // Test clipboard success independently of OS clipboard access.
         await page.evaluate(() => {
@@ -236,8 +185,6 @@ async function checkDeviceImports(browser, base) {
         });
         await page.locator('[data-copy].primary-button').click();
         await page.getByRole('status').filter({ hasText: '订阅链接已复制' }).waitFor();
-        assert.equal(await page.locator('.check-icon path').evaluate(el => getComputedStyle(el).animationName), 'check-draw');
-        assert.equal(await page.locator('[data-copy]').evaluate(el => getComputedStyle(el, '::after').animationTimingFunction), 'linear');
         assert.equal(await page.evaluate(() => window.__copied), await page.locator('#subscription-url').inputValue());
 
         // Clipboard denied: selection fallback copies the subscription link.
@@ -247,7 +194,6 @@ async function checkDeviceImports(browser, base) {
         });
         await page.locator('[data-copy].primary-button').click();
         assert.equal(await page.evaluate(() => window.__fallbackCopy), 'copy');
-        assert.equal(await address.isVisible(), false, 'Successful fallback restores the mask');
 
         // Complete clipboard failure leaves selectable text and accurate instructions.
         await page.evaluate(() => { document.execCommand = () => false; });
@@ -255,26 +201,29 @@ async function checkDeviceImports(browser, base) {
         await page.getByRole('status').filter({ hasText: 'Ctrl/Cmd' }).waitFor();
         assert.equal(await page.evaluate(() => document.activeElement.selectionEnd - document.activeElement.selectionStart), (await page.locator('#subscription-url').inputValue()).length);
 
-        assert.equal(await address.isVisible(), true, 'Failed copy leaves the full URL visible');
-        await eye.click();
-        await page.goto(base + '/s/demo-token?preview_https=1');
+        await page.evaluate(() => {
+            document.querySelector('.toast').hidden = true;
+            const input = document.getElementById('subscription-url');
+            input.setSelectionRange(0, 0);
+            input.blur();
+            window.getSelection()?.removeAllRanges();
+        });
         await page.screenshot({ path: path.join(__dirname, 'output/desktop.png'), fullPage: true, animations: 'disabled' });
-        for (const width of [390, 320, 700, 701, 768]) {
+        for (const width of [390, 320, 768]) {
             await page.setViewportSize({ width, height: 900 });
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'No horizontal overflow at ' + width);
-            if (width <= 700) assert.ok(await page.evaluate(() => document.querySelector('.plan').getBoundingClientRect().bottom < document.querySelector('.details').getBoundingClientRect().top));
             if (width === 390) await page.screenshot({ path: path.join(__dirname, 'output/mobile.png'), fullPage: true, animations: 'disabled' });
         }
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
-        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(11, 11, 11)');
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(10, 10, 10)');
         await page.screenshot({ path: path.join(__dirname, 'output/dark.png'), fullPage: true, animations: 'disabled' });
         await page.emulateMedia({ colorScheme: 'light' });
         await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
-        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(249, 249, 247)', 'System light mode updates without reloading');
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(245, 245, 245)', 'System light mode updates without reloading');
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
-        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(11, 11, 11)', 'A subsequent system theme change updates the same document');
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(10, 10, 10)', 'A subsequent system theme change updates the same document');
         await page.emulateMedia({ colorScheme: 'light' });
         await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
         for (const nodes of ['missing', 'empty']) {
@@ -299,34 +248,16 @@ async function checkDeviceImports(browser, base) {
         assert.ok(await fallback.locator('#subscription-url').inputValue());
         assert.equal(await fallback.locator('[data-client][href]').count() >= 7, true, 'Native links also work without JavaScript');
         assert.equal(await fallback.locator('.qr-code img').isVisible(), true, 'No-JS view still offers a QR code');
-        assert.ok(await fallback.locator('#subscription-url').isVisible());
-        assert.equal(await fallback.locator('.masked-url').isVisible(), false);
         await noJs.close();
-        const noDialog = await browser.newPage();
-        await noDialog.addInitScript(() => { HTMLDialogElement.prototype.showModal = undefined; });
-        await noDialog.goto(base + '/s/demo-token');
-        assert.equal(await noDialog.locator('.qr-code img').isVisible(), true);
-        assert.equal(await noDialog.locator('#show-qr').isVisible(), false);
-        await noDialog.close();
-        await page.goto(base + '/s/demo-token?nodes=snell');
-        assert.ok((await page.locator('.type-tag').allTextContents()).includes('Snell'));
-        const animated = ['.flight-path', '.flight-sweep', '.flight-plane', '.status-dot', '.gauge .value', '.subscription-card', '.client-button'];
-        const animationNames = () => page.evaluate(selectors => selectors.map(selector => getComputedStyle(document.querySelector(selector)).animationName), animated);
-        assert.deepEqual(await animationNames(), ['flight-trail', 'flight-sweep', 'flight-plane-float', 'status-breathe', 'gauge-draw', 'message-fade-up', 'message-fade-up']);
-        for (const selector of ['.flight-path', '.flight-sweep', '.gauge .value']) {
-            assert.equal(await page.locator(selector).evaluate(el => getComputedStyle(el).animationTimingFunction), 'linear');
-        }
-        const motion = () => page.locator('.appearance').evaluate(el => getComputedStyle(el, '::before').transitionDuration);
-        assert.notEqual(await motion(), '0s');
+        await page.goto(base + '/s/demo-token');
+        assert.equal(await page.locator('.waves').evaluate(el => getComputedStyle(el).animationTimingFunction), 'linear');
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        assert.equal(await motion(), '0s');
-        assert.deepEqual(await animationNames(), animated.map(() => 'none'));
-        assert.equal(await page.locator('.gauge .value').evaluate(el => parseFloat(getComputedStyle(el).strokeDashoffset)), 77.3);
-        assert.equal(await page.locator('.subscription-card').evaluate(el => getComputedStyle(el).opacity), '1');
+        assert.equal(await page.locator('.waves').evaluate(el => getComputedStyle(el).animationName), 'none');
+        await page.locator('#theme-toggle').click();
         await page.locator('[data-mode=dark]').click();
         await page.reload();
         assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
-        assert.equal(await page.locator('[data-mode=dark]').getAttribute('aria-pressed'), 'true');
+        await page.locator('#theme-toggle').click();
         await page.locator('[data-mode=system]').click();
         assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
         const restricted = await browser.newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 14) MicroMessenger/8.0 MQQBrowser/6.2', viewport: { width: 320, height: 690 } });
@@ -342,7 +273,7 @@ async function checkDeviceImports(browser, base) {
         await restricted.close();
         assert.deepEqual(errors, []);
         await checkDeviceImports(browser, base);
-        console.log('Browser checks passed: link masking, copy fallbacks, QR decoding and dialog controls, device/all switching (Android/iPhone/iPad/Windows/macOS/Linux/unknown), app detection, native imports, restricted browsers, Snell, theme and logo, reduced motion, 5 responsive widths, 5 alternate account states, raw bypass, no-JS and no-dialog fallback, no CSP errors.');
+        console.log('Browser checks passed: restricted browser, reduced motion, simulated related apps, Whale download, Android/iPhone/iPad/Windows/macOS/unknown client detection, parallel direct client buttons, encoded native imports and optional node types, captured user-click launch, live system theme changes, inherited logo fallback, decoded QR, clipboard branches, 3 responsive widths, 5 account states, original-response bypass, no-JS fallback, no CSP errors.');
         await context.close();
     } finally {
         await browser.close();

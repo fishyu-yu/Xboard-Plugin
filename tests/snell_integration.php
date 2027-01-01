@@ -58,9 +58,8 @@ $router->get('api/s/{token}', [ClientController::class, 'subscribe'])->middlewar
 $router->getRoutes()->refreshNameLookups();
 $manager = new PluginManager();
 $tables = Schema::getTableListing();
-$pageVersion = json_decode(file_get_contents(__DIR__ . '/../SubscriptionPage/config.json'), true, flags: JSON_THROW_ON_ERROR)['version'];
 foreach (['snell_manager' => $archive, 'surge_vless' => dirname($archive) . '/SnellVless-2.1.0.zip',
-    'subscription_page' => dirname($archive) . "/SubscriptionPage-{$pageVersion}.zip"] as $code => $zip) {
+    'subscription_page' => dirname($archive) . '/SubscriptionPage-1.2.0.zip'] as $code => $zip) {
     must($manager->upload(new UploadedFile($zip, basename($zip), test: true)), "upload $code");
     must($manager->install($code) && $manager->enable($code), "install and enable $code");
 }
@@ -130,16 +129,6 @@ must($profile($owner, ['types' => 'snell', 'filter' => 'Absent'])->getStatusCode
 must(!str_contains($profile($owner, ['types' => 'trojan'])->getContent(), 'Snell HK'), 'native types only');
 must(!str_contains(base64_decode($profile($owner, ['flag' => 'general'])->getContent()), 'hk.example.test'), 'non-Surge formats excluded');
 must(in_array('Snell', NodeTypes::forUser($owner, Request::create('https://panel.test/')), true), 'browser label');
-try {
-    $landing = hit('s/' . $owner->token, headers: ['HTTP_USER_AGENT' => 'Mozilla/5.0 Chrome/130.0', 'HTTP_ACCEPT' => 'text/html']);
-} catch (App\Services\Plugin\InterceptResponseException $intercept) {
-    $landing = $intercept->getResponse();
-}
-$pageHtml = $landing->getContent();
-must($landing->isSuccessful() && str_contains($pageHtml, 'class="type-tag">Snell</span>')
-    && str_contains($pageHtml, 'id="subscription-url"') && str_contains($pageHtml, 'id="qr-dialog"')
-    && str_contains($pageHtml, 'data-client="surge"') && !str_contains($pageHtml, 'hk.example.test'), 'installed subscription views and authorized protocol labels');
-fwrite(STDOUT, "PASS installed SubscriptionPage browser landing and native import links\n");
 $deny = static fn ($nodes) => array_filter($nodes, fn ($n) => $n['type'] !== 'snell');
 HookManager::registerFilter('client.subscribe.servers', $deny);
 must(!str_contains($profile($owner)->getContent(), 'Snell HK'), 'other filters honored');
